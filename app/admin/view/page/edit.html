@@ -1,0 +1,130 @@
+{extend name="layout"}
+{block name="content"}
+<div class="pg-head">
+  <div>
+    <h2 class="pg">{if condition="$page"}编辑页面{else /}新建页面{/if}</h2>
+    <div class="sub">{if condition="$page"}ID: {$page.id} · 访问地址 /page/{$page.slug}{else /}填写内容并保存即生效{/if}</div>
+  </div>
+  <div class="btn-row">
+    {if condition="$page"}
+    <a class="btn ghost" id="viewLink" href="/page/{$page.slug}" target="_blank" rel="noopener">查看页面 ↗</a>
+    {else}
+    <span class="btn ghost" id="viewLink" style="opacity:.45;cursor:not-allowed" title="保存后即可查看">查看页面 ↗</span>
+    {/if}
+    <a class="btn ghost" href="/admin/page">‹ 返回列表</a>
+  </div>
+</div>
+
+<div class="edit-grid">
+  <div>
+    <div class="card">
+      <div class="card-title">基础信息</div>
+      <label>页面标题 <span class="req">*</span></label>
+      <input id="title" value="{$page.title|default=''}" placeholder="如：关于我们">
+      <label>英文标题（title_en）</label>
+      <input id="title_en" value="{$page.title_en|default=''}" placeholder="如：About Us；留空则英文界面回退显示中文标题">
+      <label>URL 别名（slug）<span class="req">*</span></label>
+      <input id="slug" value="{$page.slug|default=''}" placeholder="字母、数字、连字符" title="保存时自动转为小写；访问地址为 /page/别名">
+      <div class="hint">前台地址：<span id="slugPreview"></span></div>
+      <div class="hint">
+        约定别名：<code>about</code>（关于我们）、<code>contact</code>（联系我们）——企业主题导航会自动识别，页面不存在时对应菜单项自动隐藏。
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">页面内容（中文）</div>
+      <div id="editor">{$page.content|default=''|raw}</div>
+      <div class="hint">支持富文本与图片上传。企业主题的「关于我们」页会自动附加发展历程时间轴、荣誉资质与联系信息区块（用页面内容填这些区块即可）。</div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">页面内容（英文）</div>
+      <div id="editor_en">{$page.content_en|default=''|raw}</div>
+      <div class="hint">英文版正文。留空时前台英文界面该页自动回退显示中文内容；填写后英文界面优先展示此内容。</div>
+    </div>
+  </div>
+
+  <aside>
+    <div class="card">
+      <div class="card-title">发布</div>
+      <div class="hint" style="margin:0 0 16px">单页没有草稿/定时：保存后立即对前台生效。</div>
+      <label>排序</label>
+      <input id="sort" value="{$page.sort|default=0}" type="number">
+      <div class="hint">数字小的排前面（同文章分类）。</div>
+      <div class="btn-row" style="margin-top:22px">
+        <button class="btn" id="save" style="flex:1">保 存</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">SEO 设置</div>
+      <label>SEO 标题</label>
+      <input id="seo_title" value="{$page.seo_title|default=''}" placeholder="留空则使用页面标题">
+      <label>SEO 关键词</label>
+      <input id="seo_keywords" value="{$page.seo_keywords|default=''}" placeholder="多个关键词用英文逗号分隔">
+      <label>SEO 描述</label>
+      <textarea id="seo_description" rows="3" placeholder="建议 80-120 字">{$page.seo_description|default=''}</textarea>
+      <label>英文 SEO 标题（seo_title_en）</label>
+      <input id="seo_title_en" value="{$page.seo_title_en|default=''}" placeholder="留空则英文界面使用英文标题">
+      <label>英文 SEO 描述（seo_description_en）</label>
+      <textarea id="seo_description_en" rows="3" placeholder="英文 meta description；留空则回退中文">{$page.seo_description_en|default=''}</textarea>
+    </div>
+  </aside>
+</div>
+
+<script src="/static/js/wangEditor-4.7.15.min.js"></script>
+<script>
+const editor = new window.wangEditor('#editor');
+editor.config.uploadImgServer = '/admin/media/upload';
+editor.config.uploadFileName = 'file';
+editor.config.uploadImgMaxSize = 5 * 1024 * 1024;
+editor.config.uploadImgAccept = ['jpg','jpeg','png','gif','webp'];
+editor.config.height = 480;
+editor.config.pasteFilterStyle = true;
+/* 层级必须压在吸顶栏（.topbar 的 z-index:50）之下。
+   wangEditor 默认 zIndex=10000，工具栏因此拿到 10001，比顶栏高出一大截：
+   页面滚到编辑器位置时，工具栏和编辑区会整块盖住顶栏的面包屑文字和
+   右侧按钮（浏览器实测：滚动过程中顶栏处最上层元素变成 .w-e-toolbar）。
+   设成 40 之后，编辑器自家层级变成 工具栏41 / 编辑区40 / 下拉面板42，
+   全部低于顶栏的 50，又仍高于普通内容（sticky 发布卡 5、标签联想下拉 20）。
+   全屏编辑不受影响：zIndexFullScreen 是独立配置，默认仍为 10002。 */
+editor.config.zIndex = 40;
+editor.create();
+
+/* 英文内容编辑器：与中文编辑器同配置，独立实例 */
+const editorEn = new window.wangEditor('#editor_en');
+editorEn.config.uploadImgServer = '/admin/media/upload';
+editorEn.config.uploadFileName = 'file';
+editorEn.config.uploadImgMaxSize = 5 * 1024 * 1024;
+editorEn.config.uploadImgAccept = ['jpg','jpeg','png','gif','webp'];
+editorEn.config.height = 480;
+editorEn.config.pasteFilterStyle = true;
+editorEn.config.zIndex = 40;
+editorEn.create();
+
+document.getElementById('save').onclick = function(){
+  const body = new URLSearchParams({
+    id: '{$page.id|default=0}',
+    title: v('title'), title_en: v('title_en'), slug: v('slug'), sort: v('sort'),
+    seo_title: v('seo_title'), seo_keywords: v('seo_keywords'),
+    seo_description: v('seo_description'),
+    seo_title_en: v('seo_title_en'), seo_description_en: v('seo_description_en'),
+    content: editor.txt.html(),
+    content_en: editorEn.txt.html()
+  });
+  fetch('/admin/page/save', {method:'POST', body}).then(r=>r.json()).then(d=>{
+    if(d.code===0){ toast('保存成功','ok'); setTimeout(function(){ location.href='/admin/page'; }, 800); }
+    else toast(d.msg,'err');
+  }).catch(()=>toast('请求失败，请刷新页面重试','err'));
+};
+function v(id){return document.getElementById(id).value;}
+</script>
+<script src="/static/js/pinyin-pro.min.js"></script>
+<script src="/static/js/auto-slug.js"></script>
+<script>
+// 标题即时生成英文 slug（中文转拼音）；用户手动修改后不再覆盖
+autoSlug('title', 'slug');
+// slug 实时 URL 预览 + 顶部「查看页面」链接同步
+slugPreview('slug', 'slugPreview', {prefix: '/page', linkEl: document.getElementById('viewLink')});
+</script>
+{/block}

@@ -1,0 +1,225 @@
+{extend name="layout"}
+{block name="content"}
+<div class="pg-head">
+  <div>
+    <h2 class="pg">站点设置</h2>
+    <div class="sub">站点基础信息与默认 SEO 配置</div>
+  </div>
+</div>
+
+<div class="card" style="max-width:680px">
+  <div class="card-title">基础信息</div>
+  <label>站点名称</label>
+  <input id="site_name" value="{$settings.site_name|default=''}" placeholder="显示在导航与页脚">
+  <label>英文站点名称（site_name_en）</label>
+  <input id="site_name_en" value="{$settings.site_name_en|default=''}" placeholder="英文界面的站点名；留空则回退中文站点名">
+  <label>站点网址</label>
+  <input id="site_url" value="{$settings.site_url|default=''}" placeholder="如：https://www.example.com（用于 sitemap 与 canonical，留空则自动探测）">
+  <label>备案号</label>
+  <input id="icp_no" value="{$settings.icp_no|default=''}" placeholder="如：京ICP备12345678号（留空不显示）">
+  <label>一句话标语</label>
+  <input id="site_slogan" value="{$settings.site_slogan|default=''}" placeholder="显示在顶部细条（企业主题用，留空用默认文案）">
+  <label>英文标语（site_slogan_en）</label>
+  <input id="site_slogan_en" value="{$settings.site_slogan_en|default=''}" placeholder="英文界面的标语；留空则回退中文标语">
+</div>
+
+<div class="card" style="max-width:680px">
+  <div class="card-title">联系方式（企业主题的顶栏 / 页脚 / 联系页读取）</div>
+  <label>公司地址</label>
+  <input id="site_address" value="{$settings.site_address|default=''}" placeholder="如：江苏省苏州市工业园区XX路8号（留空则页脚不显示地址）">
+  <div class="row">
+    <div>
+      <label>服务热线</label>
+      <input id="site_phone" value="{$settings.site_phone|default=''}" placeholder="如：400-820-6688">
+    </div>
+    <div>
+      <label>商务邮箱</label>
+      <input id="site_email" value="{$settings.site_email|default=''}" placeholder="如：contact@example.com">
+    </div>
+  </div>
+  <div class="hint">个人站点可全部留空——留空项在企业主题的顶栏与页脚自动隐藏。</div>
+</div>
+
+<div class="card" style="max-width:680px">
+  <div class="card-title">前台主题</div>
+  {if condition="$themePinned"}
+  <div class="hint" style="color:#b42318;margin-bottom:14px">
+    检测到部署级锁定：.env 中 CMS_THEME = <b>{$themePinned}</b>，该值优先级高于后台设置，后台切换暂不生效。需修改 .env 才能切换。
+  </div>
+  {/if}
+  {notempty name="themeOn"}
+  <div class="theme-list">
+    {volist name="themes" id="t"}
+    <label class="theme-item{if condition="$t.valid"} ok{else /} bad{/if}{eq name="t.dir" value="$themeOn"} on{/eq}">
+      <input type="radio" name="theme" value="{$t.dir}"{eq name="t.dir" value="$themeOn"} checked{/eq}{if condition="!$t.valid"} disabled{/if}>
+      <span class="ti-check" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>
+      </span>
+      <div class="ti-head">
+        <b>{$t.name}</b><span class="ti-ver">v{$t.version|default='—'}</span>
+        {notempty name="t.features"}
+        {volist name="t.features" id="f"}<span class="ti-badge">{eq name="f" value="product"}产品中心{/eq}{eq name="f" value="page"}单页面{/eq}{eq name="f" value="article"}新闻中心{/eq}</span>{/volist}
+        {/notempty}
+        {eq name="t.valid" value="1"}<span class="ti-ok">可用</span>{else /}<span class="ti-bad">模板不完整</span>{/eq}
+        {eq name="t.dir" value="$themeOn"}<span class="ti-cur">当前使用</span>{/eq}
+      </div>
+      <div class="ti-meta">目录 themes/{$t.dir}/ · 作者 {$t.author|default='官方'}</div>
+      <div class="ti-desc">{$t.description|default='暂无说明'}</div>
+    </label>
+    {/volist}
+  </div>
+  <div class="hint" style="margin-top:12px">
+    新增主题：把含 <code>layout.html</code>、<code>index/index.html</code>、<code>article/list.html</code>、<code>article/detail.html</code> 的目录放进 <code>themes/</code> 即可在此选择；可选补 <code>product/</code>、<code>page/</code>。
+  </div>
+  {else /}
+  <div class="hint" style="color:#b42318">未检测到有效前台主题，请检查 themes/ 目录是否完整。</div>
+  {/notempty}
+  <style>
+  .theme-list{display:flex;flex-direction:column;gap:10px}
+  /* 卡片相对定位，右上角挂对勾；单选框本体隐藏但保留在表单里（原生 radio 键盘可达性） */
+  .theme-item{position:relative;display:block;border:1px solid var(--line);border-radius:10px;padding:14px 44px 14px 16px;background:#fafbfd;cursor:pointer;transition:all .18s}
+  .theme-item:hover{border-color:var(--acc)}
+  .theme-item.bad{opacity:.6;cursor:not-allowed}
+  .theme-item input{position:absolute;opacity:0;width:0;height:0;pointer-events:none}
+  /* 选中态：浅色底 + 主色描边 + 右上角实心对勾。
+     刻意不做大面积高饱和填充——整条横幅式色块在长卡片上很笨重；
+     用 --acc-soft 这种低饱和底色既能一眼看出选中，又保持克制。 */
+  .theme-item.on{
+    border-color:var(--acc);
+    background:var(--acc-soft);
+    box-shadow:inset 3px 0 0 var(--acc);
+  }
+  .ti-check{position:absolute;right:14px;top:14px;width:22px;height:22px;border-radius:50%;
+    border:1.5px solid var(--line);background:#fff;color:transparent;
+    display:grid;place-items:center;transition:all .18s}
+  .ti-check svg{width:12px;height:12px}
+  .theme-item.on .ti-check{background:var(--acc);border-color:var(--acc);color:#fff}
+  /* 键盘可达性：radio 被隐藏但仍可聚焦，聚焦时把对勾圆点放大成焦点环 */
+  .theme-item input:focus-visible ~ .ti-check{box-shadow:0 0 0 3px rgba(37,99,235,.28);border-color:var(--acc)}
+  .ti-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .ti-head b{font-size:15px}
+  .ti-ver{font-size:12px;color:var(--ink3)}
+  .ti-badge{font-size:11.5px;color:var(--acc);background:#fff;border-radius:20px;padding:1px 10px}
+  .ti-ok{font-size:11.5px;color:#0a7d3f;background:#e7f7ee;border-radius:20px;padding:1px 10px}
+  .ti-bad{font-size:11.5px;color:#b42318;background:#fdeceb;border-radius:20px;padding:1px 10px}
+  .ti-cur{font-size:11.5px;color:#fff;background:var(--acc);border-radius:20px;padding:1px 10px;font-weight:600}
+  .ti-meta{font-size:12.5px;color:var(--ink3);margin-top:6px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+  .ti-desc{font-size:13px;color:var(--ink2);margin-top:6px;line-height:1.7}
+  </style>
+</div>
+
+<div class="card" style="max-width:680px">
+  <div class="card-title">页脚署名（Powered by）</div>
+  <div class="hint" style="margin-bottom:14px">
+    默认在页脚展示「Powered by InsiteCMS v1.0.0」并链接到开源仓库 —— 让用的人能顺着找到源码、star 与安装。
+    MIT 协议要求保留版权声明，关闭署名后仍会保留一句最小声明。
+  </div>
+  <label>署名开关</label>
+  <select id="powered_by_enabled">
+    <option value="1"{$poweredByEnabledOn|default=''}>显示完整署名（名称 + 版本 + 协议 + 仓库链接）</option>
+    <option value="0"{$poweredByEnabledOff|default=''}>关闭（仅保留一句版权声明）</option>
+  </select>
+  <label>是否显示版本号</label>
+  <select id="powered_by_show_version">
+    <option value="1"{$pbVersionOn|default=''}>显示</option>
+    <option value="0"{$pbVersionOff|default=''}>隐藏</option>
+  </select>
+  <label>是否显示开源协议链接</label>
+  <select id="powered_by_show_license">
+    <option value="1"{$pbLicenseOn|default=''}>显示</option>
+    <option value="0"{$pbLicenseOff|default=''}>隐藏</option>
+  </select>
+  <label>是否显示仓库 / 镜像链接</label>
+  <select id="powered_by_show_links">
+    <option value="1"{$pbLinksOn|default=''}>显示</option>
+    <option value="0"{$pbLinksOff|default=''}>隐藏</option>
+  </select>
+  <label>署名文字</label>
+  <input id="powered_by_label" value="{$settings.powered_by_label|default=''}" placeholder="如：Powered by（留空用默认）">
+  <label>项目名称</label>
+  <input id="powered_by_name" value="{$settings.powered_by_name|default=''}" placeholder="如：InsiteCMS（留空用默认）">
+  <label>项目链接</label>
+  <input id="powered_by_url" value="{$settings.powered_by_url|default=''}" placeholder="如：https://gitee.com/lennyash/insitecms（留空用默认仓库地址）">
+  <div class="hint" style="margin-top:12px">
+    仓库 / 镜像地址（GitHub、Packagist）在 <code>config/version.php</code> 中统一维护，
+    该文件尚未建立的镜像不会出现在页脚。
+  </div>
+</div>
+
+<div class="card" style="max-width:680px">
+  <div class="card-title">程序包下载</div>
+  <div class="hint" style="margin-bottom:14px">
+    开启后，前台「立即部署」按钮会直接下载一份完整的程序压缩包（源码 + vendor 依赖 +
+    两套主题 + 数据库结构与演示数据 + 部署指南），解压导入即可上线。
+    <b>默认关闭</b>——官方站在内容就绪前不提供下载，避免包内混入未完善的站点内容。
+  </div>
+  <label>下载开关</label>
+  <select id="package_download_enabled">
+    <option value="1"{$pkgDlOn|default=''}>开启（前台按钮直接下载程序包）</option>
+    <option value="0"{$pkgDlOff|default=''}>关闭（按钮改为跳转部署指南）</option>
+  </select>
+  <div class="hint" style="margin-top:12px">
+    <b>建议关闭的场景</b>：本站不是官方发行站时。下载包会包含站点目录下的全部源码 ——
+    若你在自己的站点上二开了代码或写了第三方密钥，开启后这些内容会一并被打包公开。
+  </div>
+</div>
+
+<div class="card" style="max-width:680px">
+  <div class="card-title">默认 SEO</div>
+  <label>默认标题</label>
+  <input id="seo_title" value="{$settings.seo_title|default=''}" placeholder="页面未单独设置时使用">
+  <label>默认关键词</label>
+  <input id="seo_keywords" value="{$settings.seo_keywords|default=''}" placeholder="多个关键词用英文逗号分隔">
+  <label>默认描述</label>
+  <textarea id="seo_description" rows="3" placeholder="建议 80-120 字">{$settings.seo_description|default=''}</textarea>
+  <label>英文默认标题（seo_title_en）</label>
+  <input id="seo_title_en" value="{$settings.seo_title_en|default=''}" placeholder="英文界面未单独设置时使用">
+  <label>英文默认关键词（seo_keywords_en）</label>
+  <input id="seo_keywords_en" value="{$settings.seo_keywords_en|default=''}" placeholder="英文关键词，逗号分隔">
+  <label>英文默认描述（seo_description_en）</label>
+  <textarea id="seo_description_en" rows="3" placeholder="英文 meta description；留空则回退中文">{$settings.seo_description_en|default=''}</textarea>
+  <div class="btn-row" style="margin-top:22px">
+    <button class="btn" id="save" data-theme-on="{$themeOn|default=''}">保存设置</button>
+  </div>
+</div>
+
+<script>
+// 选中态的 on 类是服务端渲染的，点选另一项时要即时把对勾挪过去，
+// 否则用户点了没反应、要刷新才看到 —— 这是原生 radio + 服务端状态最常见的割裂感。
+// 这里只切 class 做预览，真正的生效仍在点「保存设置」之后。
+document.querySelectorAll('input[name="theme"]').forEach(function(r){
+  r.addEventListener('change', function(){
+    document.querySelectorAll('.theme-item').forEach(function(it){
+      var inp = it.querySelector('input[name="theme"]');
+      it.classList.toggle('on', !!inp && inp.checked);
+    });
+  });
+});
+
+document.getElementById('save').onclick=function(){
+  const body=new URLSearchParams();
+  ['site_name','site_name_en','site_url','icp_no','site_slogan','site_slogan_en','site_address','site_phone','site_email','seo_title','seo_keywords','seo_description','seo_title_en','seo_keywords_en','seo_description_en'].forEach(k=>{
+    body.append(k, document.getElementById(k).value);
+  });
+  // 页脚署名：这四个是 <select> 开关，取值直接读 .value。
+  // 不能像复选框那样判断 checked —— 未选中时 .value 取不到，后端会收到字符串 "undefined"，
+  // 而非 "0"，开关就卡在关不掉的状态。
+  ['powered_by_enabled','powered_by_show_version','powered_by_show_license','powered_by_show_links'].forEach(k=>{
+    body.append(k, document.getElementById(k).value);
+  });
+  ['powered_by_label','powered_by_name','powered_by_url'].forEach(k=>{
+    body.append(k, document.getElementById(k).value);
+  });
+  // 程序包下载开关：同样是 <select>，取值直接读 .value
+  body.append('package_download_enabled', document.getElementById('package_download_enabled').value);
+  // 主题：仅当用户主动选了另一套才提交，避免把当前值原样写回覆盖 .env 锁定逻辑。
+  // 当前主题名从按钮的 data-theme-on 读，不直接插进 JS 字面量——
+  // 模板变量裸输出会造成字符串未加引号的语法错误，整个脚本随之失效。
+  var picked=document.querySelector('input[name="theme"]:checked');
+  if(picked && picked.value !== document.getElementById('save').dataset.themeOn) body.append('theme', picked.value);
+  fetch('/admin/setting/save',{method:'POST',body}).then(r=>r.json()).then(d=>{
+    toast(d.code===0?'保存成功':d.msg, d.code===0?'ok':'err');
+  }).catch(()=>toast('保存失败，请刷新页面重试','err'));
+};
+</script>
+{/block}

@@ -1,0 +1,148 @@
+{extend name="layout"}
+{block name="jsonld"}
+{php}
+  // $ldSite 在 layout 头部统一定义（后台 site_url 优先，未设置时探测域名），此处直接复用
+  $ldJson = json_encode([
+    '@context'    => 'https://schema.org',
+    '@type'       => 'Product',
+    'name'        => (string)($product->name ?? ''),
+    'sku'         => (string)($product->model_no ?? ''),
+    'category'    => (string)($product->cat ?? ''),
+    'description' => (string)($product->summary ?? ''),
+    'url'         => $ldSite . '/product/' . (string)($product->slug ?? ''),
+  ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+{/php}
+<script type="application/ld+json">{$ldJson|raw}</script>
+{/block}
+{block name="content"}
+
+<div class="pg-banner">
+  <div class="wrap">
+    <h1>{notempty name="product.cat"}{$product.cat}{else /}产品中心{/notempty}</h1>
+    <div class="pb-en">PRODUCT</div>
+  </div>
+</div>
+
+<div class="wrap">
+  <div class="crumb">
+    <a href="/">首页</a><i>/</i><a href="/product">产品中心</a><i>/</i><span>{$product.name}</span>
+  </div>
+
+  <div class="detail-grid">
+    <div class="d-main">
+      <h1>{$product.name}</h1>
+      <div class="d-meta">
+        {notempty name="product.model_no"}<span>型号：{$product.model_no}</span>{/notempty}
+        {notempty name="product.cat"}<span>分类：{$product.cat}</span>{/notempty}
+        {notempty name="product.price"}<span>参考价：{$product.price}</span>{/notempty}
+        <span>浏览：{$product.views}</span>
+      </div>
+
+      <!-- 图集存在时用轮播，否则退回单张主图。TP 模板的注释标签（花括号包星号）
+           会被 lexer 优先识别，写在 HTML 注释里也会被剥掉内容，所以本文件统一只用 HTML 注释 -->
+      {notempty name="product.gallery_list"}
+      <div class="gal" id="gal">
+        <div class="gal-stage">
+          {volist name="product.gallery_list" id="g" key="gi"}
+          <img src="{$g}" alt="{$product.name} 图集图 {$gi}"{if condition="$gi > 1"} style="display:none"{/if}>
+          {/volist}
+          <span class="gal-count"><b id="galNow">1</b> / <span id="galTotal">{$gal_count}</span></span>
+          <button class="gal-arrow prev" type="button" id="galPrev" aria-label="上一张">‹</button>
+          <button class="gal-arrow next" type="button" id="galNext" aria-label="下一张">›</button>
+        </div>
+        <div class="gal-thumbs">
+          {volist name="product.gallery_list" id="g" key="gi"}
+          <div class="gal-thumb{if condition="$gi == 1"} on{/if}" data-i="{$gi}">
+            <img src="{$g}" alt="缩略图 {$gi}" loading="lazy">
+          </div>
+          {/volist}
+        </div>
+      </div>
+      <script>
+      (function(){
+        var stage = document.querySelectorAll('#gal .gal-stage img');
+        if (stage.length < 2) return;          // 只有一张图就不绑事件，省得白占监听
+        var thumbs = document.querySelectorAll('#gal .gal-thumb');
+        var now = document.getElementById('galNow');
+        var cur = 0;
+        function go(i){
+          if (i === cur) return;
+          cur = (i + stage.length) % stage.length;
+          for (var k = 0; k < stage.length; k++) stage[k].style.display = k === cur ? '' : 'none';
+          for (var j = 0; j < thumbs.length; j++) thumbs[j].className = 'gal-thumb' + (j === cur ? ' on' : '');
+          if (now) now.textContent = cur + 1;
+        }
+        for (var k = 0; k < thumbs.length; k++) {
+          (function(idx){ thumbs[idx].onclick = function(){ go(idx); }; })(k);
+        }
+        document.getElementById('galPrev').onclick  = function(){ go(cur - 1); };
+        document.getElementById('galNext').onclick  = function(){ go(cur + 1); };
+        // 键盘左右切换：轮播打开后用户往往想直接按方向键翻页
+        document.addEventListener('keydown', function(e){
+          if (e.key === 'ArrowLeft')  go(cur - 1);
+          if (e.key === 'ArrowRight') go(cur + 1);
+        });
+      })();
+      </script>
+      {else /}
+      {notempty name="product.cover"}
+      <div class="d-hero"><img src="{$product.cover}" alt="{$product.name}"></div>
+      {else /}
+      <div class="d-hero pi-{$pi}">
+        <svg width="120" height="120" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.1"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 10h2M11 10h2M15 10h2M7 14h10"/></svg>
+      </div>
+      {/notempty}
+      {/notempty}
+
+      {notempty name="product.summary"}
+      <div class="d-quote">{$product.summary}</div>
+      {/notempty}
+
+      <div class="rich">{$product.content|default=''|raw}</div>
+    </div>
+
+    <aside class="d-side">
+      {notempty name="product.spec_list"}
+      <div class="side-card">
+        <div class="sc-h">规格参数</div>
+        <table class="spec-table">
+          {volist name="product.spec_list" id="sp"}
+          <tr><td>{$sp.k}</td><td>{$sp.v}</td></tr>
+          {/volist}
+        </table>
+      </div>
+      {/notempty}
+
+      <div class="side-cta">
+        <b>获取方案与报价</b>
+        <p>留下联系方式，行业顾问 1 个工作日内回复</p>
+        {if condition="$hasContact"}<a class="btn btn-whi" href="/page/contact">立即咨询</a>
+        {else /}{notempty name="settings.site_email"}<a class="btn btn-whi" href="mailto:{$settings.site_email}">立即咨询</a>{/notempty}{/if}
+      </div>
+
+      {notempty name="related"}
+      <div class="side-card">
+        <div class="sc-h">相关产品</div>
+        <div class="rp-list">
+          {volist name="related" id="r"}
+          <a class="rp-item" href="/product/{$r.slug}">
+            <span>{$r.name}</span>
+            {notempty name="r.model_no"}<span class="rp-no">{$r.model_no}</span>{/notempty}
+          </a>
+          {/volist}
+        </div>
+      </div>
+      {/notempty}
+    </aside>
+  </div>
+
+  {if condition="$prev or $next"}
+  <div class="d-nav">
+    {notempty name="prev"}<a href="/product/{$prev.slug}"><span>‹ 上一款产品</span>{$prev.name}</a>{/notempty}
+    {notempty name="next"}<a href="/product/{$next.slug}" style="text-align:right"><span>下一款产品 ›</span>{$next.name}</a>{/notempty}
+  </div>
+  {/if}
+</div>
+<div class="pg-foot"></div>
+
+{/block}

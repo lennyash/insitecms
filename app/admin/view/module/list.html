@@ -1,0 +1,188 @@
+{extend name="layout"}
+{block name="content"}
+<style>
+/* ============ 开关样式 ============
+   原来用 <select> 下拉选「开启/关闭」，有两个问题：
+   1) 下拉框天生带「收起/关闭」的交互，跟一个只有开/关两态的
+      设置项不匹配——每次点开还要再选一次；
+   2) 改完必须点「保存设置」才生效，要是忘了点就以为改好了。
+   换成 iOS 那种滑动开关：当前状态直接长在控件上，一眼可见，
+   点一下即时保存，不需要保存按钮。 */
+.sw{position:relative;display:inline-block;width:46px;height:27px;flex:none;cursor:pointer;vertical-align:middle}
+.sw input{
+  /* layout 里有 input{width:100%;padding:9px 12px;border:1px solid} 的全局规则，
+     这里必须全部覆盖掉，否则这个隐藏的 checkbox 会有边框和撑开布局 */
+  position:absolute;inset:0;width:100%;height:100%;
+  margin:0;padding:0;border:0;opacity:0;cursor:pointer;z-index:2;
+}
+.sw .track{
+  position:absolute;inset:0;border-radius:14px;background:#ccd2d7;
+  transition:background .2s ease;
+}
+/* 圆点：关时在左，开时滑到右 */
+.sw .track::after{
+  content:"";position:absolute;top:3px;left:3px;
+  width:21px;height:21px;border-radius:50%;background:#fff;
+  box-shadow:0 1px 3px rgba(12,14,17,.28);
+  transition:transform .2s cubic-bezier(.4,0,.2,1);
+}
+.sw input:checked + .track{background:var(--acc)}
+.sw input:checked + .track::after{transform:translateX(19px)}
+/* 键盘操作时给出焦点环（鼠标点击不显示，避免出现多余的圈） */
+.sw input:focus-visible + .track{box-shadow:0 0 0 3px rgba(23,61,54,.28)}
+/* 请求还在飞：半透明 + 不可点，防止连点导致状态和库里对不上 */
+.sw input:disabled + .track{opacity:.5}
+.sw input:disabled{cursor:wait}
+</style>
+
+<div class="pg-head">
+  <div>
+    <h2 class="pg">模块开关</h2>
+    <div class="sub">控制各模块在前台的可见性。<b>点开关即生效，不用再点保存</b>。关掉不会删除任何数据，随时可以再打开</div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-title">模块列表</div>
+  <div class="hint" style="margin:-8px 0 18px">
+    <b>文章 / 单页</b>是站点骨架，始终开启，不提供关闭入口。
+    <b>产品</b>是可选模块，个人博客不需要时关掉即可——<b>点开关即生效</b>，前台产品页会变成 404、导航入口隐藏，
+    但<b>后台菜单与数据一律保留</b>，随时能回来改内容或重新打开。<br>
+    <b>文章分类</b>不在这里：它是文章的分组，不是独立模块，没有「关掉分类」这回事。分类管理在
+    <a href="/admin/article">文章管理</a> 页面里。
+  </div>
+
+  <div class="table-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th style="width:130px">模块</th>
+        <th>说明</th>
+        <th style="width:110px">前台页面</th>
+        <th style="width:170px">后台入口</th>
+        <th style="width:96px">状态</th>
+      </tr>
+    </thead>
+    <tbody>
+      {volist name="rows" id="m"}
+      <tr>
+        <td><b>{$m.label}</b><div class="hint" style="margin-top:2px">{$m.key}</div></td>
+        <td class="muted">{$m.desc}</td>
+        <td>
+          {if condition="$m.frontend"}
+          <span class="tag pub">有</span>
+          {else /}
+          <span class="tag draft">无</span>
+          {/if}
+        </td>
+        <td>
+          {if condition="$m.admin"}
+          <a class="btn ghost sm" href="{$m.admin}">前往管理 ↗</a>
+          {else /}
+          <span class="hint" style="margin:0">无独立后台页</span>
+          {/if}
+        </td>
+        <td>
+          <!-- 只有 optional 的模块才给开关。文章/单页是骨架，
+               关掉前台内容就整体消失了，而且界面上没有开关就恢复不回来，
+               所以这行显示「常开」文字，不提供开关控件。
+               真正的拦截在 ModuleService::saveSwitches() 里（防止伪造请求），
+               这里只是不给入口。 -->
+          {if condition="$m.optional"}
+          <label class="sw" title="点击{$m.enabled ? '关闭' : '开启'}{$m.label}模块">
+            <input type="checkbox" data-module="{$m.key}" data-label="{$m.label}"{if condition="$m.enabled"} checked{/if}>
+            <span class="track"></span>
+          </label>
+          {else /}
+          <span class="hint" style="margin:0">常开</span>
+          {/if}
+        </td>
+      </tr>
+      {/volist}
+    </tbody>
+  </table>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-title">关于模块开关</div>
+  <div class="hint" style="line-height:1.9">
+    · <b>为什么文章 / 单页不能关</b>：它们是站点的骨架。关掉之后前台内容整体消失，
+      而界面上又没有开关可以重新打开，只能改数据库才能救回来——这种「关掉就回不来」的能力不给你。<br>
+    · <b>关掉「产品」会发生什么</b>：前台 <code>/product</code> 返回 404、导航入口隐藏、sitemap.xml 不再收录它的链接。
+      <b>后台数据与 <code>/admin/product</code> 完全不受影响</b>，随时能回来改，也能重新打开。<br>
+    · 开关状态存在 settings 表的 <code>module_product</code> 键上，只有显式写成 <code>0</code> 才算关闭；
+      数据库里没有这个键时按「开启」处理，所以新装系统不需要任何配置。<br>
+    · 骨架模块即使伪造请求（直接 POST <code>article=0</code>）也关不掉——服务端会强制写回开启。
+      界面不给开关只是不提供入口，真正的拦截在服务端。<br>
+    · <b>为什么列表里没有「文章分类」</b>：分类只是给文章分组，本身不产生页面，关掉它前台不会有任何变化——
+      装一个没有效果的开关比不装更糟。分类管理入口因此收在文章列表页。
+  </div>
+</div>
+
+<script>
+/*
+  点开关即时保存。
+
+  【为什么还要刷新页面】
+  即时保存本身只要 POST 一下，但模块开关联动着左侧菜单——
+  关掉「产品」后侧栏那个「产品管理」就该消失，开启后该出现。
+  侧栏是服务端渲染的，前端改不了，所以保存成功后刷新一次，
+  让菜单和前台入口同步。刷新前先把状态给用户看清楚。
+
+  【为什么要连全部开关一起提交】
+  /admin/module/save 会把 registry 里每个模块都写一遍（默认值 '1'）。
+  如果只提交被点的那个，其余模块会被当成「开启」写回——
+  后果是「原本关掉的产品被人点了一下别的开关，产品被悄悄打开了」。
+  所以每次都带上所有开关的当前值。
+  （现在界面上只有「产品」一个开关，提交的就是它自己。但这段逻辑别改回
+  「只提交被点的那个」——将来再加可选模块时这里会直接出事。）
+
+  【骨架模块为什么不用管】
+  界面上只有 optional 的模块才有开关，boxes 里本来就没有 article/category/page，
+  前端不会提交它们。即便伪造了，服务端 ModuleService::saveSwitches()
+  也会把常开模块强制写回 1。
+
+  【失败要回滚】
+  开关是乐观更新：点下去立刻变样，再发请求。失败时如果不改回去，
+  界面上显示的状态就跟库里不一致了，下一次操作会基于错的状态继续错下去。
+*/
+(function(){
+  var boxes = [].slice.call(document.querySelectorAll('.sw input[data-module]'));
+
+  boxes.forEach(function(box){
+    box.addEventListener('change', function(){
+      // 上一次请求还没回来就先锁住，避免连点
+      var busy = boxes.filter(function(b){ return b.disabled; });
+      if (busy.length) { box.checked = !box.checked; return; }
+
+      boxes.forEach(function(b){ b.disabled = true; });
+
+      var body = new URLSearchParams();
+      boxes.forEach(function(b){ body.append(b.dataset.module, b.checked ? '1' : '0'); });
+
+      var name = box.dataset.label;
+      var on = box.checked;
+
+      fetch('/admin/module/save', {method:'POST', body:body})
+        .then(function(r){ return r.json(); })
+        .then(function(d){
+          if (d.code === 0) {
+            toast(name + '模块已' + (on ? '开启' : '关闭') + '，正在刷新…', 'ok');
+            setTimeout(function(){ location.reload(); }, 750);
+          } else {
+            box.checked = !on;
+            boxes.forEach(function(b){ b.disabled = false; });
+            toast(d.msg || '保存失败', 'err');
+          }
+        })
+        .catch(function(){
+          box.checked = !on;
+          boxes.forEach(function(b){ b.disabled = false; });
+          toast('请求失败，请刷新页面重试', 'err');
+        });
+    });
+  });
+})();
+</script>
+{/block}

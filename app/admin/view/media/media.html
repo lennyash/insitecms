@@ -1,0 +1,446 @@
+{extend name="layout"}
+{block name="content"}
+<style>
+.media-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:14px}
+.media-cell{border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;background:#fff;display:flex;flex-direction:column}
+.media-thumb{aspect-ratio:1;background:
+  repeating-conic-gradient(#eef0f2 0% 25%, #fff 0% 50%) 0 0/16px 16px;
+  display:flex;align-items:center;justify-content:center;overflow:hidden}
+.media-thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.media-thumb svg{width:34px;height:34px;stroke:var(--ink3);opacity:.5}
+.media-meta{padding:9px 10px;border-top:1px solid var(--line-soft)}
+.media-meta .fname{font-size:12px;color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.5}
+.media-meta .fsub{font-size:11px;color:var(--ink3);margin-top:1px}
+.media-ops{display:flex;gap:6px;padding:0 10px 10px}
+.media-ops button{flex:1;font-size:12px;padding:5px 0}
+.pager{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:20px;font-size:13px;color:var(--ink2)}
+.pager a,.pager span{padding:5px 12px;border:1px solid var(--line);border-radius:var(--radius);background:#fff}
+.pager .cur{background:var(--acc);border-color:var(--acc);color:#fff}
+.pager .dis{opacity:.45;pointer-events:none}
+
+/* 容量看板：1.2G 是硬约束，用量必须一眼看到 */
+.quota{background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:14px 16px;margin-bottom:16px}
+.quota-top{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;font-size:13px;color:var(--ink2)}
+.quota-num{font-size:20px;font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}
+.quota-pct{margin-left:auto;font-variant-numeric:tabular-nums;color:var(--ink3);font-size:12px}
+.quota-bar{height:8px;background:#eef0f2;border-radius:99px;overflow:hidden;margin:9px 0 8px}
+.quota-fill{height:100%;background:var(--acc);border-radius:99px;transition:width .25s}
+.quota.warn .quota-fill{background:#e8a33d}
+.quota.danger .quota-fill{background:#d9534f}
+.quota.warn .quota-pct{color:#e8a33d;font-weight:600}
+.quota.danger .quota-pct{color:#d9534f;font-weight:600}
+.quota-sub{font-size:12px;color:var(--ink3);display:flex;gap:14px;flex-wrap:wrap;align-items:center}
+.quota-sub b{color:var(--ink2);font-weight:600;font-variant-numeric:tabular-nums}
+.quota-alert{color:#d9534f;font-weight:600}
+.quota-btn{margin-left:auto;font-size:12px;padding:3px 10px}
+
+/* 选择器模式：被 iframe 嵌入时隐藏后台外壳，只留图片网格 */
+body.picker .shell{grid-template-columns:1fr}
+body.picker .side,body.picker .topbar{display:none}
+body.picker .content{padding:14px;max-width:none}
+/* 选中标记（✓）。
+   【注意隐藏必须写在无条件的规则里】
+   之前这两条都挂在 body.picker 下面：`.media-cell .selmark{display:none}`
+   和 `.media-cell.sel .selmark{display:flex}`。但普通媒体库页
+   （不带 ?picker=1）body 上没有 picker 类，两条规则都不生效，
+   <span class="selmark">✓</span> 就按默认的 inline 显示出来了——
+   于是在媒体库列表里每张图左上角都挂着一个假的「已选中」勾，
+   而实际一张都没选。这个勾只在选图浮层里有意义。
+   所以 display:none 提到无条件，只有放行时才在 picker 下打开。 */
+.media-cell{position:relative}
+.media-cell .selmark{display:none}
+body.picker .media-cell{cursor:pointer;transition:border-color .15s,box-shadow .15s}
+body.picker .media-cell:hover{border-color:var(--acc);box-shadow:0 0 0 3px rgba(23,61,54,.1)}
+body.picker .media-cell.sel{border-color:var(--acc);box-shadow:0 0 0 3px rgba(23,61,54,.18)}
+body.picker .media-cell .selmark{
+  position:absolute;top:6px;right:6px;width:20px;height:20px;border-radius:50%;
+  background:var(--acc);color:#fff;font-size:12px;
+  align-items:center;justify-content:center;line-height:1;
+  /* 平滑出现：多选时点一下就冒出个勾，瞬现会有点跳 */
+  animation:selmarkIn .14s ease-out;
+}
+@keyframes selmarkIn{from{transform:scale(.6);opacity:0}to{transform:scale(1);opacity:1}}
+body.picker .media-cell.sel .selmark{display:flex}
+.picker-bar{display:flex;align-items:center;gap:10px;margin-bottom:14px;flex-wrap:wrap}
+.picker-bar .info{font-size:13px;color:var(--ink3)}
+.picker-bar .btn{margin-left:auto}
+
+/* 筛选条：全部 / 只看未引用 */
+.media-filter{display:flex;align-items:center;gap:8px;margin-bottom:14px;flex-wrap:wrap}
+.media-filter .fbtn{font-size:12px;padding:4px 12px;border:1px solid var(--line);border-radius:99px;background:#fff;color:var(--ink2);cursor:pointer;text-decoration:none;display:inline-block}
+.media-filter .fbtn:hover{border-color:var(--acc);color:var(--acc)}
+.media-filter .fbtn.on{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+.media-filter .fnum{font-size:12px;color:var(--ink3);margin-left:2px}
+.media-filter .fnum b{color:var(--ink2);font-variant-numeric:tabular-nums}
+
+/* 未引用徽标：贴在缩略图左上角，像素级位置不影响网格排版 */
+.media-badge{position:absolute;top:6px;left:6px;z-index:2;font-size:11px;line-height:1;
+  padding:4px 7px;border-radius:99px;background:rgba(217,83,79,.94);color:#fff;
+  font-weight:600;letter-spacing:.02em;box-shadow:0 1px 3px rgba(0,0,0,.18)}
+.media-cell.unused{border-color:#e6b8b6}
+.media-cell.unused .media-thumb{opacity:.82}
+/* 已引用徽标：淡绿，和「未引用」的红色形成明确区分 */
+.media-badge.used{background:rgba(23,61,54,.82)}
+/* 引用次数：跟着文件名一起显示 */
+.media-meta .fref{font-size:11px;margin-top:2px;color:var(--ink3)}
+.media-meta .fref b{color:var(--acc);font-weight:600;font-variant-numeric:tabular-nums}
+.media-meta .fref.zero{color:#c0392b}
+.media-meta .fref.zero b{color:#c0392b}
+</style>
+
+<script>
+// picker=1 时本页面被 iframe 嵌入，隐藏后台外壳并进入多选/单选回填模式。
+// 回调约定：父页面的 window.onCoverPicked(url) 或 window.onGalleryPicked(urls)。
+// 同源 iframe 直接调父窗口函数，比 postMessage 省一层握手。
+//
+// 【为什么要判readyState，不能只挂 DOMContentLoaded】
+// 若本段脚本因为模板位置靠后、解析时 DOMContentLoaded 已经触发完，
+// 那个监听就永远不会执行，picker 类加不上——侧边栏和顶栏原样露在浮层里，
+// 看起来像浮层没生效。这里对两种时机都兜住。
+(function(){
+  if (new URLSearchParams(location.search).get('picker') !== '1') return;
+  function on(){ document.body.classList.add('picker'); }
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', on);
+  } else {
+    on();
+  }
+})();
+</script>
+
+<div class="pg-head">
+  <div>
+    <h2 class="pg">媒体库</h2>
+    <div class="sub">文章封面与正文引用的图片，支持点击复制链接。新图按 uploads/年月/ 分层存放</div>
+  </div>
+  <button class="btn" id="uploadBtn">上传图片</button>
+  <input type="file" id="uploadInput" accept="image/jpeg,image/png,image/gif,image/webp,image/svg+xml" style="display:none">
+</div>
+
+<!-- 选择器模式的工具条：单选直接回填，多选需点「已选 N 张」确认 -->
+<div class="picker-bar" id="pickerBar" style="display:none">
+  <span class="info" id="pickInfo">点击图片选择</span>
+  <button class="btn" id="pickConfirm" style="display:none">已选0 张 · 确认</button>
+</div>
+
+<!-- 容量看板：空间是硬约束，剩余量必须一眼可见 -->
+{notempty name="stats"}
+<div class="quota" id="quota" data-quota-mb="{$quota_mb}">
+  <div class="quota-top">
+    <span>已用 <span class="quota-num" id="qUsed">…</span></span>
+    <span>/ 配额 <b id="qQuota">…</b></span>
+    <span class="quota-pct" id="qPct">…</span>
+  </div>
+  <div class="quota-bar"><div class="quota-fill" id="qFill" style="width:0%"></div></div>
+  <div class="quota-sub">
+    <span>剩余 <b id="qFree">…</b></span>
+    <span>共 <b id="qFiles">…</b> 张</span>
+    <span id="qOrphan"></span>
+    <button class="btn ghost sm quota-btn" id="qEdit">修改配额</button>
+  </div>
+</div>
+{/notempty}
+
+<!-- 筛选条：全部图片 / 只看未引用（未被文章、单页、产品引用的孤儿图） -->
+<div class="media-filter">
+  <a class="fbtn{if condition="!$only_unused"} on{/if}" href="{$href_all}">全部图片</a>
+  <a class="fbtn{if condition="$only_unused"} on{/if}" href="{$href_unused}">只看未引用</a>
+  {notempty name="stats"}
+  <span class="fnum">共 <b>{$stats.files}</b> 张，其中未引用 <b>{$stats.orphan_files}</b> 张（{$orphan_bytes_text}）</span>
+  {/notempty}
+</div>
+
+<div class="card">
+  {notempty name="list"}
+  <div class="media-grid">
+    {volist name="list" id="m"}
+    <div class="media-cell{if condition="$m.is_unused"} unused{/if}" data-url="/storage/{$m.path}" onclick="pickerPick(this)">
+      <span class="selmark">✓</span>
+      {if condition="$m.is_unused"}
+      <span class="media-badge" title="这张图在文章、单页、产品里都没有被引用，可以安全删除回收空间">未引用</span>
+      {else /}
+      <span class="media-badge used" title="正被 {$m.ref_total} 处内容引用">已引用 {$m.ref_total}</span>
+      {/if}
+      <div class="media-thumb">
+        {eq name="m.mime" value="image/svg+xml"}
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
+        {else /}
+        <img src="/storage/{$m.path}" alt="{$m.filename}" loading="lazy">
+        {/eq}
+      </div>
+      <div class="media-meta">
+        <div class="fname" title="{$m.filename}">{$m.filename}</div>
+        <div class="fsub">{$m.size_text} · {$m.created_at|date="Y-m-d"}</div>
+        {if condition="$m.ref_total > 0"}
+        <div class="fref">引用 <b>{$m.ref_total}</b> 处（封面 {$m.ref_cover} · 正文 {$m.ref_body}）</div>
+        {else /}
+        <div class="fref zero">未被任何内容引用</div>
+        {/if}
+      </div>
+      <div class="media-ops">
+        <button class="btn ghost sm" onclick="event.stopPropagation();copyUrl('/storage/{$m.path}')">复制链接</button>
+        <button class="btn red sm" onclick="event.stopPropagation();del({$m.id})">删除</button>
+      </div>
+    </div>
+    {/volist}
+  </div>
+
+  {if condition="$list->lastPage() > 1"}
+  <div class="pager">
+  {if condition="$list->currentPage() > 1"}<a href="?page={$list->currentPage()-1}{$picker_query}{$unused_query}">上一页</a>{else /}<span class="dis">上一页</span>{/if}
+  <span class="cur">第 {$list->currentPage()} / {$list->lastPage()} 页</span>
+  {if condition="$list->currentPage() < $list->lastPage()"}<a href="?page={$list->currentPage()+1}{$picker_query}{$unused_query}">下一页</a>{else /}<span class="dis">下一页</span>{/if}
+  </div>
+  {/if}
+  {else /}
+  <div class="empty">
+    <svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
+    {if condition="$only_unused"}
+    <p>没有未被引用的图片，媒体库很干净</p>
+    {else /}
+    <p>还没有图片，点右上角「上传图片」，或在编辑文章时直接上传</p>
+    {/if}
+  </div>
+  {/notempty}
+</div>
+
+<script>
+// ---- 容量看板 ----
+// 后端只给字节数，单位换算在展示层做，避免各处格式化口径不一致
+function fmtBytes(b){
+  b = Number(b)||0;
+  if(b<=0) return '0 B';
+  if(b<1024) return b+' B';
+  if(b<1048576) return (b/1024).toFixed(1)+' KB';
+  if(b<1073741824) return (b/1048576).toFixed(2)+' MB';
+  return (b/1073741824).toFixed(2)+' GB';
+}
+function renderQuota(s){
+  var box=document.getElementById('quota'); if(!box||!s) return;
+  document.getElementById('qUsed').textContent=fmtBytes(s.bytes);
+  document.getElementById('qQuota').textContent=fmtBytes(s.quota_bytes);
+  document.getElementById('qFree').textContent=fmtBytes(s.free_bytes);
+  document.getElementById('qFiles').textContent=s.files;
+  var pct=Number(s.used_percent)||0;
+  document.getElementById('qPct').textContent=pct+'%';
+  document.getElementById('qFill').style.width=Math.min(100,pct)+'%';
+  // 80% 起变橙预警，95% 起变红：留出清理决策的余量，而不是等到传不进去
+  box.className='quota'+(pct>=95?' danger':(pct>=80?' warn':''));
+  var o=document.getElementById('qOrphan');
+  if(s.orphan_files>0){
+    o.innerHTML='可回收 <b>'+s.orphan_files+'</b> 张（<b>'+fmtBytes(s.orphan_bytes)+'</b>）无人引用';
+    o.title='这些图片在媒体库有记录，但文章/单页/产品都没用到，可以安全删除';
+  }else{o.textContent='';}
+}
+document.getElementById('qEdit').onclick=function(){
+  var box=document.getElementById('quota');
+  var mb=prompt('请输入空间配额（MB）。1GB = 1024MB。', box.getAttribute('data-quota-mb')||'1200');
+  if(mb===null)return;
+  mb=String(mb).trim();
+  if(!/^\d+$/.test(mb)||parseInt(mb,10)<=0){toast('请输入大于 0 的整数（MB）','err');return;}
+  var body=new URLSearchParams(); body.append('quota_mb',mb);
+  fetch('/admin/media/quota',{method:'POST',body:body}).then(r=>r.json()).then(d=>{
+    if(d.code===0){
+      box.setAttribute('data-quota-mb',Math.round(d.data.quota_bytes/1048576));
+      renderQuota(d.data);
+      toast('配额已更新','ok');
+    }
+    else toast(d.msg,'err');
+  }).catch(()=>toast('请求失败，请刷新页面重试','err'));
+};
+// 页面初始数据由控制器内联下发（stats_json 在控制器侧拼好，
+// 在模板里拼 JSON 会被标签引擎误解析）
+(function(){
+  var el=document.getElementById('quota'); if(!el)return;
+  renderQuota({$stats_json|raw});
+})();
+</script>
+
+<script>
+document.getElementById('uploadBtn').onclick=function(){document.getElementById('uploadInput').click();};
+document.getElementById('uploadInput').onchange=function(){
+  const f=this.files[0];
+  if(!f)return;
+  const fd=new FormData();
+  fd.append('file',f);
+  toast('上传中…','ok');
+  fetch('/admin/media/upload',{method:'POST',body:fd}).then(r=>r.json()).then(d=>{
+    if(d.errno===0){toast('上传成功','ok');setTimeout(function(){location.reload();},500);}
+    else toast(d.message||'上传失败','err');
+  }).catch(()=>toast('上传失败，请刷新页面重试','err'));
+  this.value='';
+};
+function copyUrl(u){
+  const done=function(){toast('链接已复制','ok');};
+  if(navigator.clipboard&&navigator.clipboard.writeText){
+    navigator.clipboard.writeText(u).then(done).catch(function(){fallbackCopy(u);done();});
+  }else{fallbackCopy(u);done();}
+}
+function fallbackCopy(u){
+  const t=document.createElement('textarea');
+  t.value=u;document.body.appendChild(t);t.select();
+  try{document.execCommand('copy');}catch(e){}
+  document.body.removeChild(t);
+}
+// 删除前先查引用：无人使用直接删，被引用则列出明细并要求二次确认
+function del(id){
+  fetch('/admin/media/usage/'+id).then(r=>r.json()).then(d=>{
+    if(d.code!==0){toast(d.msg,'err');return;}
+    if(d.total===0){
+      if(!confirm('确定删除这张图片？删除后无法恢复。'))return;
+      doDelete(id);
+      return;
+    }
+    // 被引用：列出具体位置，劝阻直接删除
+    let msg = '这张图片正被 '+d.total+' 处内容使用：\n\n';
+    msg += '  封面引用 '+d.cover+' 处，正文/图集 '+d.body+' 处\n\n';
+    (d.details||[]).slice(0,8).forEach(function(x){
+      msg += '  · ['+x.type+'] '+x.title+'\n';
+    });
+    if((d.details||[]).length>8)msg += '  …等共 '+d.details.length+' 处\n';
+    msg += '\n直接删除会导致这些位置显示裂图。\n仍要删除吗？（不建议）';
+    if(!confirm(msg))return;
+    if(!confirm('最后确认：真的要删掉这张正在被使用的图片？'))return;
+    doDelete(id);
+  }).catch(()=>toast('请求失败，请刷新页面重试','err'));
+}
+function doDelete(id){
+  fetch('/admin/media/delete/'+id,{method:'POST'}).then(r=>r.json()).then(d=>{
+    if(d.code===0){toast('已删除','ok');setTimeout(function(){location.reload();},600);}
+    else toast(d.msg,'err');
+  }).catch(()=>toast('请求失败，请刷新页面重试','err'));
+}
+
+/* ---- 选择器模式 ---- */
+var PICK = (function(){
+  var q = new URLSearchParams(location.search);
+  if (q.get('picker') !== '1') return null;
+  // sel 是父页面传进来的已选列表（JSON 数组的 URL 编码形式），
+  // 用于「再次打开浮层时把之前选过的图标回选中态」。
+  // 详见下方 picked 的初始化注释。
+  // 【不要再 decodeURIComponent】URLSearchParams.get() 返回的已经是解码后的值，
+  // 再解一次会把文件名里含 % 的路径解坏（"%E4" 这类会被当成转义序列）。
+  // 整个约定是：传原始 JSON，编码交给 URLSearchParams / 服务端，两端只各编一次。
+  var sel = [];
+  if (q.get('sel')) {
+    try { var a = JSON.parse(q.get('sel')); if (Array.isArray(a)) sel = a; }
+    catch(e){ /* 传参被截断或非法就当没传，不让整个浮层打不开 */ }
+  }
+  return {multi: q.get('multi') === '1', sel: sel};
+})();
+/*
+  【为什么已选状态要靠 URL 传，而不是留在浮层里】
+  浮层是个 iframe，每次打开都是一次全新的页面加载，JS 变量 picked 清零。
+  原先的流程是：选几张 → 确认 → 浮层关闭 → 再点「从媒体库添加」→ 全是未选中，
+  用户必须把刚才选过的图重选一遍（虽然 onGalleryPicked 里有去重，不会产生重复项，
+  但白点一遍这件事本身就是 bug）。
+
+  注意确认按钮点了并不关闭浮层（见 onGalleryPicked），
+  所以「再点一次添加」走的是 hidePicker + 再次 openPicker，
+  中间 iframe 被 about:blank 清过一次，任何内存态都保不住。
+  父页面是唯一可靠的状态持有者，把已选列表通过 URL 带进来是最直接的办法。
+*/
+var picked = PICK && PICK.multi ? PICK.sel.slice() : [];
+if (PICK) {
+  // class 可能已被页首那段脚本加过，重复 add 无害；这里兜住它没生效的情况
+  document.body.classList.add('picker');
+  var bar = document.getElementById('pickerBar');
+  var info = document.getElementById('pickInfo');
+  var confirmBtn = document.getElementById('pickConfirm');
+  bar.style.display = '';
+  // 单选点一下就回填并关闭浮层，不需要二次确认（确认按钮在单选下没有意义）
+  if (PICK.multi) confirmBtn.style.display = '';
+
+  info.textContent = PICK.multi
+    ? '点击图片可多选，选好后点右侧确认'
+    : '点击图片即可选中';
+
+  confirmBtn.onclick = function(){
+    // 【0 张也允许确认】浮层现在带基线打开（picked 初值 = 已选全量），
+    // 用户「取消全部」的意图就是清空图集，此时按钮要是禁用的，
+    // 就只能退回页面去点「清空图集」——同一个意图两条路，不合理。
+    // 按下按钮等于明确表达「我要的就是空」，不是误触。
+    if (parent && typeof parent.onGalleryPicked === 'function') {
+      parent.onGalleryPicked(picked.slice());
+    }
+    closePicker();
+  };
+
+  // 把 URL 带进来的已选项在网格上标出选中态，
+  // 否则用户看到的是「计数说已选 5 张，但图上一个高亮都没有」，比不回填更难理解。
+  // 只标当前页出现的：翻页带的是同一份 picked，其余页的选中态会在翻过去时再标。
+  if (picked.length) markPicked();
+  refreshBar();
+  syncPagerLinks();
+}
+/* 按 picked 数组给当前页已选中的格子加高亮 */
+function markPicked(){
+  var cells = document.querySelectorAll('.media-cell');
+  for (var i = 0; i < cells.length; i++) {
+    var u = cells[i].getAttribute('data-url');
+    if (u && picked.indexOf(u) >= 0) cells[i].classList.add('sel');
+  }
+}
+function pickerPick(cell){
+  var url = cell.getAttribute('data-url');
+  if (!url) return;
+  if (!PICK) {
+    copyUrl(url);
+    return;
+  }
+  if (!PICK.multi) {
+    if (parent && typeof parent.onCoverPicked === 'function') parent.onCoverPicked(url);
+    closePicker();
+    return;
+  }
+  var i = picked.indexOf(url);
+  if (i >= 0) { picked.splice(i, 1); cell.classList.remove('sel'); }
+  else { picked.push(url); cell.classList.add('sel'); }
+  refreshBar();
+  syncPagerLinks();
+}
+/*
+  【为什么是「改 href」而不是「点的时候再拦截」】
+  最初这版在分页链接上挂 onclick，点了再把当前 picked 写进 href。
+  实测已选会丢：onclick 里靠 document.activeElement 找被点的那个 <a>，
+  而普通点击未必把焦点给 <a>（部分浏览器不聚焦，JS 调 .click() 更不聚焦），
+  拿不到元素就静默跳过了 —— 表现为「选 3 张翻页后只剩 2 张」，
+  而且不报错，只是少了一张，最难查。
+
+  现在改成：选中态一变，就把所有分页链接的 href 重算好。
+  点击走浏览器原生导航，不拦截、不依赖焦点，也就不会有"某个前提没成立就静默失败"的可能。
+*/
+function syncPagerLinks(){
+  if (!PICK || !PICK.multi) return;
+  var links = document.querySelectorAll('.pager a');
+  for (var i = 0; i < links.length; i++) {
+    var u = new URL(links[i].href);
+    // 【不要自己 encodeURIComponent】URLSearchParams.set() 内部已经会编码，
+    // 再手工编一次就成了双重编码（%5B → %255B），URL 长度直接翻倍。
+    // 必须传原始 JSON；之后 get() 拿到的也是原始串。
+    u.searchParams.set('sel', JSON.stringify(picked));
+    links[i].href = u.toString();
+  }
+}
+function refreshBar(){
+  var confirmBtn = document.getElementById('pickConfirm');
+  if (!confirmBtn || !PICK) return;
+  // 取消全部后按钮保持可点（文案改成「确认清空」），不再禁用。
+  // 理由见 confirmBtn.onclick 处的注释。
+  var empty = picked.length === 0;
+  confirmBtn.textContent = empty ? '确认清空图集' : '已选 ' + picked.length + ' 张 · 确认';
+  confirmBtn.disabled = false;
+  confirmBtn.style.opacity = '';
+  document.getElementById('pickInfo').textContent = empty
+    ? (PICK.sel && PICK.sel.length ? '已取消全部选择，确认即清空图集' : '点击图片可多选，选好后点右侧确认')
+    : '已选 ' + picked.length + ' 张';
+}
+function closePicker(){
+  var f = parent.document.getElementById('pickerFrame');
+  if (!f) return;
+  // 父页面把 iframe 当全屏浮层用（display:none ↔ block），不是零尺寸
+  if (typeof parent.hidePicker === 'function') parent.hidePicker();
+  else { f.src = 'about:blank'; f.style.display = 'none'; }
+}
+</script>
+{/block}

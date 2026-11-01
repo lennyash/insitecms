@@ -1,0 +1,7 @@
+{
+  "name": "enterprise",
+  "version": "1.0.0",
+  "author": "InsiteCMS",
+  "description": "面向企业客户的主题：首页 + 产品中心 + 新闻中心 + 单页（关于我们/联系我们），商务蓝主色，无 JS 交互依赖。",
+  "features": ["article", "product", "page"]
+}

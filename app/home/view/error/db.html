@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>数据库连接失败 - InsiteCMS</title>
+<style>
+:root{--acc:#173d36;--acc-deep:#0f2b26;--acc-soft:#e3ede9;--ink:#0c0e11;--ink2:#3d444e;--ink3:#79828e;--line:#dfe2e6;--red:#b3382f;--red-soft:#fdecea;--radius:6px}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font:15px/1.7 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:#f4f5f6;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px}
+.wrap{max-width:680px;width:100%}
+.card{background:#fff;border:1px solid rgba(223,226,230,.6);border-radius:10px;padding:34px 38px;box-shadow:0 1px 2px rgba(12,14,17,.04),0 4px 16px rgba(12,14,17,.05)}
+.head{display:flex;align-items:center;gap:14px;margin-bottom:6px}
+.head .icon{width:42px;height:42px;border-radius:50%;background:var(--red-soft);display:flex;align-items:center;justify-content:center;flex:none}
+.head .icon svg{width:20px;height:20px;stroke:var(--red)}
+h1{font-size:20px;font-weight:650;letter-spacing:-.01em}
+.sub{font-size:13.5px;color:var(--ink3);margin-bottom:24px}
+h2{font-size:14px;font-weight:600;margin:22px 0 10px;display:flex;align-items:center;gap:8px}
+h2::before{content:"";width:3px;height:14px;background:var(--acc);border-radius:2px}
+p{font-size:14px;color:var(--ink2);margin-bottom:10px}
+ol{padding-left:22px;font-size:14px;color:var(--ink2)}
+ol li{margin-bottom:8px}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px;background:#f2f3f5;border:1px solid var(--line);border-radius:4px;padding:1px 6px}
+pre{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13px;background:#0f2b26;color:#dcebe6;border-radius:8px;padding:18px 20px;overflow-x:auto;line-height:1.8}
+pre .cm{color:#7fa89d}
+.note{background:var(--acc-soft);border-radius:8px;padding:12px 16px;font-size:13px;color:var(--acc);margin-top:18px}
+.detail{margin-top:22px;border-top:1px dashed var(--line);padding-top:16px}
+.detail summary{font-size:12.5px;color:var(--ink3);cursor:pointer;user-select:none}
+.detail pre{background:#f7f8f9;color:var(--ink2);margin-top:10px;font-size:12px}
+.foot{margin-top:18px;font-size:12px;color:var(--ink3);text-align:center}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="card">
+    <div class="head">
+      <span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg></span>
+      <h1>数据库连接失败</h1>
+    </div>
+    <div class="sub">站点暂时无法访问——程序连接 MySQL 时被拒绝。</div>
+
+    <p>最常见的原因：<strong>项目根目录缺少 <code>.env</code> 文件</strong>，或其中的数据库账号密码不正确（ThinkPHP 不会把密码写死在代码里）。</p>
+
+    <h2>修复步骤</h2>
+    <ol>
+      <li>确认 MySQL 已启动（phpstudy 面板上点「启动」），且数据库已导入 <code>database/schema.sql</code></li>
+      <li>在项目根目录（与 <code>composer.json</code> 同级）创建文件 <code>.env</code>，内容如下：</li>
+    </ol>
+    <pre><span class="cm"># phpstudy 默认账号为 root / root，按你的实际情况修改</span>
+APP_DEBUG = true
+DB_TYPE = mysql
+DB_HOST = 127.0.0.1
+DB_PORT = 3306
+DB_NAME = insitecms
+DB_USER = root
+DB_PASS = root
+DB_CHARSET = utf8mb4
+DB_PREFIX = ins_</pre>
+    <ol start="3">
+      <li>保存后刷新本页面即可。<code>.env</code> 已被 .gitignore 忽略，不会进入 git，每台电脑各配各的。</li>
+    </ol>
+
+    <div class="note">如果 <code>.env</code> 已存在仍报错：检查 MySQL 里是否真的建了对应的数据库和用户——phpMyAdmin 里能手动登录的账号密码，就是 <code>DB_USER</code> / <code>DB_PASS</code> 该填的值。</div>
+
+    <details class="detail">
+      <summary>技术细节（调试信息）</summary>
+      <pre>{$db_error|raw}</pre>
+    </details>
+  </div>
+  <div class="foot">InsiteCMS · ThinkPHP 8</div>
+</div>
+</body>
+</html>

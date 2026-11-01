@@ -1,0 +1,368 @@
+{extend name="layout"}
+{block name="content"}
+{php}
+if (!isset($now)) { $now = date('Y-m-d H:i:s'); }
+// 图集保持原始字符串输出，交给 JS 解析。
+// 注意：这一段是原样编译成 PHP 的，注释里不能出现任何模板标签关键字
+// （写出来会被引擎当成真标签再解析一次，把后面的代码吞成语法错误）。
+$galleryRaw = $product ? (string)($product->gallery ?: '') : '';
+{/php}
+<div class="pg-head">
+  <div>
+    <h2 class="pg">{if condition="$product"}编辑产品{else /}新建产品{/if}</h2>
+    <div class="sub">{if condition="$product"}ID: {$product.id} · 访问地址 /product/{$product.slug}{else /}产品会在企业主题的「产品中心」展示{/if}</div>
+  </div>
+  <div class="btn-row">
+    {if condition="$product and $product.status eq 1 and $product.published_at gt $now"}
+    <span class="btn ghost" style="opacity:.45;cursor:not-allowed" title="定时发布中，到点后前台自动可见">查看页面 ↗</span>
+    {elseif condition="$product and $product.status eq 1"}
+    <a class="btn ghost" id="viewLink" href="/product/{$product.slug}" target="_blank" rel="noopener">查看页面 ↗</a>
+    {elseif condition="$product"}
+    <span class="btn ghost" style="opacity:.45;cursor:not-allowed" title="草稿状态前台不可见，发布后可查看">查看页面 ↗</span>
+    {else}
+    <span class="btn ghost" id="viewLink" style="opacity:.45;cursor:not-allowed" title="保存后即可查看">查看页面 ↗</span>
+    {/if}
+    <a class="btn ghost" href="/admin/product">‹ 返回列表</a>
+  </div>
+</div>
+
+<div class="edit-grid">
+  <div>
+    <div class="card">
+      <div class="card-title">基础信息</div>
+      <label>产品名称 <span class="req">*</span></label>
+      <input id="name" value="{$product.name|default=''}" placeholder="如：智能网关 G200">
+      <div class="row">
+        <div>
+          <label>URL 别名（slug） <span class="req">*</span></label>
+          <input id="slug" value="{$product.slug|default=''}" placeholder="字母、数字、连字符" title="保存时自动转为小写：URL 别名不区分大小写">
+          <div class="hint">前台地址：<span id="slugPreview"></span></div>
+        </div>
+        <div>
+          <label>产品分类</label>
+          <!--
+            这里原来用 <input list> + <datalist>，让用户既能选也能手填。
+            换成 <select> 的原因：datalist 的下拉面板由浏览器自己画，
+            宽度只跟随 input 宽度、样式也跟后台其它表单对不上——
+            选项文字会被裁掉（截图里「智能终端」缺笔画），
+            面板也显得又窄又矮，和文章编辑页的分类下拉完全不像。
+
+            现在与文章页一致用 select，宽度与外观由全局表单样式统一管。
+            「未分类」是真实状态（cat 存空串，前台不显示在任何 tab 下），
+            必须有对应选项，否则选完就再也退不回未分类了。
+          -->
+          <select id="cat">
+            <option value="">未分类</option>
+            {volist name="catNames" id="cn"}
+            <option value="{$cn}" {if condition="$product and $product.cat eq $cn"}selected{/if}>{$cn}</option>
+            {/volist}
+          </select>
+          <div class="hint">在列表页「产品分类」里登记后可控制排序与前台 tab 的显示。</div>
+        </div>
+      </div>
+      <div class="row">
+        <div><label>型号</label><input id="model_no" value="{$product.model_no|default=''}" placeholder="如：G200-Pro"></div>
+        <div><label>价格展示</label><input id="price" value="{$product.price|default=''}" placeholder="如：¥9,800 或 面议"></div>
+      </div>
+      <label>摘要</label>
+      <textarea id="summary" rows="2" placeholder="留空将自动截取详情前 120 字">{$product.summary|default=''}</textarea>
+    </div>
+
+    <div class="card">
+      <div class="card-title">主图</div>
+      <div id="coverBox" style="margin-bottom:12px"></div>
+      <input type="hidden" id="cover" value="{$product.cover|default=''}">
+      <div class="btn-row">
+        <button class="btn ghost sm" type="button" onclick="pickCover()">从媒体库选择</button>
+        <button class="btn ghost sm" type="button" onclick="document.getElementById('cover').value='';renderCover();">清除</button>
+      </div>
+      <div class="hint">没有主图时，前台会用配色渐变占位图，按产品 ID 固定颜色。</div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">图集</div>
+      <input type="hidden" id="gallery" value="{$galleryRaw}">
+      <div id="galBox" class="btn-row" style="margin-bottom:12px"></div>
+      <div class="btn-row">
+        <button class="btn ghost sm" type="button" onclick="pickGallery()">从媒体库添加</button>
+        <button class="btn ghost sm" type="button" onclick="document.getElementById('gallery').value='';renderGallery();">清空图集</button>
+      </div>
+      <div class="hint">图集会在详情页作为图片轮播展示，第一张同时用作社交分享图（og:image）。</div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">详情内容</div>
+      <div id="editor">{$product.content|default=''|raw}</div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">规格参数</div>
+      <label>每行一条，格式「键:值」</label>
+      <textarea id="specs" rows="6" placeholder="处理器: 四核 1.8GHz&#10;内存: 4GB LPDDR4&#10;接口: 千兆网口 ×2">{$product.specs|default=''}</textarea>
+      <div class="hint">中英文冒号都行；不含冒号的行会被忽略。前台渲染成参数表。</div>
+    </div>
+  </div>
+
+  <aside>
+    <div class="card">
+      <div class="card-title">发布</div>
+      <label>状态</label>
+      <select id="status">
+        <option value="1" {if condition="$product and $product.status eq 1"}selected{/if}>已发布</option>
+        <option value="0" {if condition="!$product or $product.status eq 0"}selected{/if}>草稿</option>
+      </select>
+      <label>发布时间</label>
+      {php}$pubLocal = (isset($product['published_at']) && $product['published_at'] !== '') ? $product['published_at'] : $now;{/php}
+      <input type="datetime-local" id="published_at" value="{php}echo date('Y-m-d\TH:i', strtotime($pubLocal));{/php}">
+      <div class="hint" id="pubHint"></div>
+      <div class="row" style="grid-template-columns:1fr 1fr">
+        <div><label>置顶</label>
+          <select id="is_top">
+            <option value="0" {if condition="!$product or $product.is_top eq 0"}selected{/if}>否</option>
+            <option value="1" {if condition="$product and $product.is_top eq 1"}selected{/if}>是</option>
+          </select>
+        </div>
+        <div><label>排序</label><input id="sort" value="{$product.sort|default=0}" type="number"><div class="hint">大排前</div></div>
+      </div>
+      <div class="btn-row" style="margin-top:22px">
+        <button class="btn" id="save" style="flex:1">保 存</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">SEO 设置</div>
+      <label>SEO 标题</label>
+      <input id="seo_title" value="{$product.seo_title|default=''}" placeholder="留空则使用产品名称">
+      <label>SEO 关键词</label>
+      <input id="seo_keywords" value="{$product.seo_keywords|default=''}" placeholder="多个关键词用英文逗号分隔">
+      <label>SEO 描述</label>
+      <textarea id="seo_description" rows="3" placeholder="建议 80-120 字，留空自动截取摘要">{$product.seo_description|default=''}</textarea>
+    </div>
+  </aside>
+</div>
+
+<!--
+  媒体库选择器浮层。
+
+  【z-index 为什么必须是 2147483000】
+  浮层要盖住本页的一切，包括 wangEditor。编辑器经 config.zIndex=40 调整后，
+  自家层级是 工具栏41 / 编辑区40 / 下拉面板42（见下方编辑器初始化处的注释），
+  但全屏编辑仍是 10002，且后台还有置顶提示 toast（9999）——
+  2147483000 一次性压过所有这些，不必逐个对齐。
+
+  历史教训：这里原来写 9000，比编辑器默认的 10001 低，浮层一打开，
+  编辑器工具栏就横穿在图片上面。当时误判成「工具栏是 position:fixed」，
+  其实工具栏始终是 position:relative，纯粹是 z-index 比不过——
+  真正要治本，是把编辑器层级压到吸顶栏之下（config.zIndex=40），
+  浮层这一侧只需要继续当最高层即可。
+
+  取 2147483000 而不是更大的数：2147483647 是 32 位有符号整数的最大值，
+  再往上会被浏览器钳回这个值反而不可控。留一点余量是刻意为之。
+-->
+<iframe id="pickerFrame" style="display:none;position:fixed;inset:0;width:100%;height:100%;border:0;z-index:2147483000;background:rgba(12,14,17,.45)"></iframe>
+<script src="/static/js/wangEditor-4.7.15.min.js"></script>
+<script>
+const editor = new window.wangEditor('#editor');
+editor.config.uploadImgServer = '/admin/media/upload';
+editor.config.uploadFileName = 'file';
+editor.config.uploadImgMaxSize = 5 * 1024 * 1024;
+editor.config.uploadImgAccept = ['jpg','jpeg','png','gif','webp'];
+editor.config.height = 420;
+editor.config.pasteFilterStyle = true;
+/* 层级必须压在吸顶栏（.topbar 的 z-index:50）之下。
+   wangEditor 默认 zIndex=10000，工具栏因此拿到 10001，比顶栏高出一大截：
+   页面滚到编辑器位置时，工具栏和编辑区会整块盖住顶栏的面包屑文字和
+   右侧按钮（浏览器实测：滚动过程中顶栏处最上层元素变成 .w-e-toolbar）。
+   设成 40 之后，编辑器自家层级变成 工具栏41 / 编辑区40 / 下拉面板42，
+   全部低于顶栏的 50，又仍高于普通内容（sticky 发布卡 5、标签联想下拉 20）。
+   全屏编辑不受影响：zIndexFullScreen 是独立配置，默认仍为 10002。 */
+editor.config.zIndex = 40;
+editor.create();
+
+/* ---------- 主图 ---------- */
+function renderCover(){
+  var p = document.getElementById('cover').value;
+  var box = document.getElementById('coverBox');
+  if(!p){ box.innerHTML = '<div class="empty" style="padding:26px"><p>尚未选择主图</p></div>'; return; }
+  box.innerHTML = '<img src="'+esc(p)+'" style="max-width:200px;border-radius:6px;border:1px solid var(--line)">';
+}
+
+/* 浮层打开时锁住背景滚动：否则鼠标滚轮会滚到背后的编辑表单，
+   浮层内容纹丝不动，看起来就像浮层失灵了。 */
+var pickerScrollY = 0;
+function lockScroll(){
+  pickerScrollY = window.scrollY;
+  document.body.style.position = 'fixed';
+  document.body.style.top = '-' + pickerScrollY + 'px';
+  document.body.style.left = '0';
+  document.body.style.right = '0';
+  document.body.style.width = '100%';
+}
+function unlockScroll(){
+  document.body.style.position = '';
+  document.body.style.top = '';
+  document.body.style.left = '';
+  document.body.style.right = '';
+  document.body.style.width = '';
+  window.scrollTo(0, pickerScrollY);
+}
+
+function openPicker(url){
+  var f = document.getElementById('pickerFrame');
+  lockScroll();
+  f.style.display = 'block';
+  f.src = url;
+}
+function pickCover(){
+  openPicker('/admin/media?picker=1&t=' + Date.now());
+}
+function pickGallery(){
+  // 把当前图集作为已选基线传给浮层，浮层据此回填选中态。
+  // 不传的话，浮层每次打开都是全新的 iframe、picked 清零，
+  // 用户刚选过的图会全部退回未选中，必须重选一遍。
+  //
+  // sel 传原始 JSON，不手工 encodeURIComponent：编辑页和浮层在同源页面之间，
+  // 多编一层只会让 URL 变长，服务端 rawurlencode 一次、URLSearchParams.get()
+  // 解一次就够，两端各编一次正好抵消。
+  openPicker('/admin/media?picker=1&multi=1&sel='
+    + encodeURIComponent(JSON.stringify(galleryList())) + '&t=' + Date.now());
+}
+window.onCoverPicked = function(url){
+  document.getElementById('cover').value = url;
+  renderCover();
+  hidePicker();
+};
+/*
+  【这里是替换，不是去重追加 —— 别改回去】
+  早先的写法是「拿现有图集 + 把新选的追加进去」，那时浮层每次打开都是
+  空白起点（picked 恒为 []），只能靠追加才能把新选的加进图集。
+
+  但上一版起浮层已经带着当前图集打开、picked 初值就是全量已选，
+  浮层传出的 urls 本身就是「用户确认后的最终结果」。
+  这时再去重追加就出问题了：用户取消了 C，浮层传 [A,B]，
+  而 C 已经在现有图集里，indexOf 命中 → 跳过 → setGallery([A,B,C])，
+  取消永远不生效，还不报错。
+
+  现在浮层传什么就是什么。想追加的路径另有入口：加选新图后
+  确认即可（旧图在新选中，旧图也还在库里能重新勾上）。
+*/
+window.onGalleryPicked = function(urls){
+  setGallery(urls.slice());
+};
+function hidePicker(){
+  var f = document.getElementById('pickerFrame');
+  f.style.display = 'none';
+  f.src = 'about:blank';
+  unlockScroll();
+}
+/* ESC 关闭浮层：媒体库页面里点不到「关闭」按钮（没有那个按钮），
+   用户如果改主意，唯一出路就是关浮层，所以快捷键是必需的。 */
+document.addEventListener('keydown', function(e){
+  if (e.key === 'Escape') {
+    var f = document.getElementById('pickerFrame');
+    if (f && f.style.display === 'block') hidePicker();
+  }
+});
+
+/* ---------- 图集 ---------- */
+function galleryList(){
+  var raw = document.getElementById('gallery').value;
+  if(!raw) return [];
+  try { var a = JSON.parse(raw); return Array.isArray(a) ? a : []; } catch(e){ return []; }
+}
+function setGallery(a){
+  document.getElementById('gallery').value = a.length ? JSON.stringify(a) : '';
+  renderGallery();
+}
+function renderGallery(){
+  var a = galleryList(), box = document.getElementById('galBox');
+  if(!a.length){ box.innerHTML = '<div class="hint" style="width:100%">尚未添加图片</div>'; return; }
+  box.innerHTML = a.map(function(u, i){
+    // 点图看大图走事件委托（galBox 上绑一次），不在 onclick 里拼 URL 字符串：
+    // 内联 onclick 只能用单引号包 URL，而 esc() 不转义单引号，
+    // 文件名里带 ' 就会把 JS 打断（文件名含 ' 在某些主机上传后很常见）。
+    return '<div style="position:relative">'
+      + '<img src="'+esc(u)+'" data-u="'+esc(u)+'" alt="图集 '+i+'" style="width:96px;height:72px;object-fit:cover;border-radius:6px;border:1px solid var(--line);cursor:pointer">'
+      + (i === 0 ? '<span class="tag pub" style="position:absolute;left:4px;bottom:4px">封面</span>' : '')
+      + '<button type="button" class="btn red sm" data-i="'+i+'" style="position:absolute;right:2px;top:2px;padding:1px 7px">×</button>'
+      + '</div>';
+  }).join('');
+}
+/* 事件委托：整个图集区只绑两个监听，增删图片不用重绑。
+   注意用 e.target.closest 找最近的按钮，避免点到 × 按钮时
+   外层 img 的查看大图逻辑也跟着触发。 */
+document.getElementById('galBox').addEventListener('click', function(e){
+  var del = e.target.closest('button[data-i]');
+  if (del) { removeGal(parseInt(del.getAttribute('data-i'), 10)); return; }
+  var img = e.target.closest('img[data-u]');
+  if (img) window.open(img.getAttribute('data-u'), '_blank');
+});
+function removeGal(i){ var a = galleryList(); a.splice(i,1); setGallery(a); }
+renderCover();
+renderGallery();
+
+/* 单引号也要转义：URL 现在会进 data-u="..." 和 onclick 之外的地方，
+   文件名含 ' 时不转义就有落到属性外的风险。 */
+function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/'/g,'&#39;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+/* ---------- 保存 ---------- */
+document.getElementById('save').onclick = function(){
+  const body = new URLSearchParams({
+    id: '{$product.id|default=0}',
+    name: v('name'), slug: v('slug'), cat: v('cat'), model_no: v('model_no'),
+    price: v('price'), summary: v('summary'), cover: v('cover'),
+    gallery: v('gallery'), specs: v('specs'),
+    seo_title: v('seo_title'), seo_keywords: v('seo_keywords'),
+    seo_description: v('seo_description'),
+    status: v('status'), is_top: v('is_top'), sort: v('sort'),
+    published_at: v('published_at'),
+    content: editor.txt.html()
+  });
+  fetch('/admin/product/save', {method:'POST', body}).then(r=>r.json()).then(d=>{
+    if(d.code===0){
+      const pub = v('published_at');
+      if(v('status')==='1' && pub && pub > fmtNow()){
+        toast('已保存，将于 '+pub.replace('T',' ')+' 自动发布','ok');
+      } else {
+        toast('保存成功','ok');
+      }
+      setTimeout(function(){ location.href='/admin/product'; }, 800);
+    }
+    else toast(d.msg,'err');
+  }).catch(()=>toast('请求失败，请刷新页面重试','err'));
+};
+
+/* ---------- 发布时间提示 ---------- */
+function fmtNow(){
+  const d = new Date(), p = n => (n<10?'0':'')+n;
+  return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+'T'+p(d.getHours())+':'+p(d.getMinutes());
+}
+function updatePubHint(){
+  const status = v('status'), pub = v('published_at'), hint = document.getElementById('pubHint');
+  if(status === '0'){
+    hint.className = 'hint';
+    hint.textContent = '草稿状态前台不可见；此处时间将作为计划发布时间，改为「已发布」后到点自动上线。';
+  } else if(pub && pub > fmtNow()){
+    hint.className = 'hint warn';
+    hint.textContent = '⏱ 定时发布：将于 ' + pub.replace('T',' ') + ' 自动对前台可见。';
+  } else if(pub){
+    hint.className = 'hint';
+    hint.textContent = '保存后立即对前台可见。';
+  } else {
+    hint.className = 'hint';
+    hint.textContent = '留空则保存时自动取当前时间（立即发布）。';
+  }
+}
+document.getElementById('status').addEventListener('change', updatePubHint);
+document.getElementById('published_at').addEventListener('change', updatePubHint);
+updatePubHint();
+function v(id){return document.getElementById(id).value;}
+</script>
+<script src="/static/js/pinyin-pro.min.js"></script>
+<script src="/static/js/auto-slug.js"></script>
+<script>
+// 产品名称即时生成英文 slug（中文转拼音）；用户手动修改后不再覆盖
+autoSlug('name', 'slug');
+slugPreview('slug', 'slugPreview', {prefix: '/product', linkEl: document.getElementById('viewLink')});
+</script>
+{/block}

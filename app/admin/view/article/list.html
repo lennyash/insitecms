@@ -1,0 +1,146 @@
+{extend name="layout"}
+{block name="content"}
+<style>
+/* 分类速览条：文章列表页顶部的分类一览 + 分类管理入口。
+   类名统一加 ac- 前缀，避免和 layout 里的通用类撞名。 */
+.ac-bar{padding:16px 20px;margin-bottom:22px}
+.ac-bar .ac-title{font-size:13.5px;font-weight:600;color:var(--ink2);margin-bottom:12px;display:flex;align-items:baseline;gap:10px}
+.ac-chips{display:flex;flex-wrap:wrap;gap:8px}
+.ac-chip{display:inline-flex;align-items:center;gap:7px;padding:5px 11px;border:1px solid var(--line);border-radius:20px;font-size:13px;color:var(--ink2);background:#fff;transition:border-color .15s,background .15s,color .15s}
+.ac-chip:hover{border-color:var(--acc);background:var(--acc-soft);color:var(--acc)}
+/* 文章数为 0 时压暗：这是「这个分类可能是空的」的信号，
+   值得让人多看一眼，但不该抢正常分类的注意力 */
+.ac-chip .ac-num{font-size:12px;color:var(--ink3);font-variant-numeric:tabular-nums;min-width:14px;text-align:right}
+.ac-chip.zero{border-style:dashed;color:var(--ink3)}
+.ac-chip.zero .ac-num{color:var(--line)}
+.ac-chip:hover.zero{color:var(--acc)}
+.ac-chip:hover.zero .ac-num{color:var(--acc)}
+/* 标题下方的标签行：沿用编辑页的 .tag-chip 骨架，只压小一号、换成灰底。
+   列表一排十几行，标签再用主色墨绿会跟「已发布/草稿」的状态标签抢眼，
+   退成中性灰才是「这是元数据」的正确重量。 */
+.tag-line{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}
+.tag-line .tag-chip{padding:1px 9px;font-size:11.5px;background:#f1f3f4;color:var(--ink3)}
+</style>
+{php}$totalPages = max(1, (int)ceil((float)$total / (float)$limit)); if(!isset($now)) $now = date('Y-m-d H:i:s');{/php}
+<div class="pg-head">
+  <div>
+    <h2 class="pg">文章管理</h2>
+    <div class="sub">共 {$total} 篇文章，管理已发布、定时与草稿内容</div>
+  </div>
+  <!-- 文章分类原来叫「栏目管理」，占侧栏一个顶级菜单项，现在收在这里。
+       分类在代码里只有两处消费：写文章时的「所属分类」下拉，
+       前台文章列表页的筛选 tab。所以它是文章的从属概念，
+       跟文章管理不是一个量级的东西，单独占一个菜单项跟它的实际用途不匹配。 -->
+  <div class="btn-row">
+    <a class="btn gray" href="/admin/category">文章分类</a>
+    <a class="btn" href="/admin/article/create">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+      新建文章
+    </a>
+  </div>
+</div>
+
+<!-- 分类速览：一行一个分类带文章数。
+     不做成可点击的筛选（筛选器在文章编辑页和前台都有，这里再放一个
+     就成了第三处重复入口），只作为「该不该维护这个分类」的判断依据：
+     热门分类文章多、空分类可能该删。点分类名仍进文章分类页。 -->
+{notempty name="categories"}
+<div class="card ac-bar">
+  <div class="ac-title">文章分类<span class="hint" style="margin:0;font-weight:400">共 {$categories|count} 个，文章必须归属其中一个</span></div>
+  <div class="ac-chips">
+    {volist name="categories" id="c"}
+    <a class="ac-chip{if condition="$c.articles_count == 0"} zero{/if}" href="/admin/category" title="点击进入文章分类">
+      <span>{$c.name}</span>
+      <span class="ac-num">{$c.articles_count|default=0}</span>
+    </a>
+    {/volist}
+  </div>
+</div>
+{/notempty}
+
+<div class="card">
+  <form method="get" action="/admin/article" class="search-bar">
+    <input name="keyword" value="{$keyword}" placeholder="搜索文章标题…">
+    <button class="btn gray" type="submit">搜索</button>
+    {notempty name="keyword"}<a class="btn ghost" href="/admin/article">重置</a>{/notempty}
+  </form>
+
+  {notempty name="list"}
+  <div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th style="min-width:220px">标题</th><th>分类</th><th>状态</th><th>发布时间</th><th style="width:170px">操作</th></tr>
+    </thead>
+    <tbody>
+      {volist name="list" id="a"}
+      <tr>
+        <td>
+          <a class="cell-title" href="/admin/article/edit/{$a.id}">{$a.title}</a>
+          {php}$tg = $tagsMap[$a->id] ?? [];{/php}
+          {notempty name="tg"}
+          <div class="tag-line">{volist name="tg" id="t"}<span class="tag-chip"><b>{$t}</b></span>{/volist}</div>
+          {/notempty}
+        </td>
+        <td class="muted">{$a.category.name|default='未分类'}</td>
+        <td>
+          {if condition="$a.status eq 1"}
+            {if condition="$a.published_at gt $now"}<span class="tag sched">定时中</span>{else /}<span class="tag pub">已发布</span>{/if}
+          {else /}
+          <span class="tag draft">草稿</span>
+          {/if}
+          {if condition="$a.is_top eq 1"}<span class="tag top">置顶</span>{/if}
+        </td>
+        <td class="muted">{$a.published_at|default='-'}</td>
+        <td>
+          <div class="btn-row" style="flex-wrap:nowrap">
+            {if condition="$a.status eq 1 and $a.published_at gt $now"}
+            <span class="btn ghost sm" style="opacity:.45;cursor:not-allowed" title="定时发布中，到点后前台自动可见">查看 ↗</span>
+            {elseif condition="$a.status eq 1"}
+            <a class="btn ghost sm" href="/article/{$a.slug}" target="_blank" rel="noopener" title="查看前台文章页">查看 ↗</a>
+            {else /}
+            <span class="btn ghost sm" style="opacity:.45;cursor:not-allowed" title="草稿状态前台不可见，发布后可查看">查看 ↗</span>
+            {/if}
+            <button class="btn ghost sm" onclick="del({$a.id})">删除</button>
+          </div>
+        </td>
+      </tr>
+      {/volist}
+    </tbody>
+  </table>
+  </div>
+
+  {if condition="$totalPages > 1"}
+  <div class="pager">
+    {php}$kw = urlencode((string)$keyword);{/php}
+    {if condition="$page > 1"}<a href="/admin/article?page={$page-1}{$kw?'&keyword='.$kw:''}">‹</a>{/if}
+    {php}
+      $start = max(1, $page - 3); $end = min($totalPages, $page + 3);
+      if ($end - $start < 6) { $start = max(1, $end - 6); }
+      for ($p = $start; $p <= $end; $p++):
+    {/php}
+      {if condition="$p == $page"}<span class="on">{$p}</span>{else}<a href="/admin/article?page={$p}{$kw?'&keyword='.$kw:''}">{$p}</a>{/if}
+    {php}endfor;{/php}
+    {if condition="$page < $totalPages"}<a href="/admin/article?page={$page+1}{$kw?'&keyword='.$kw:''}">›</a>{/if}
+    <span class="info">第 {$page} / {$totalPages} 页</span>
+  </div>
+  {/if}
+
+  {else /}
+  <div class="empty">
+    <svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M16 13H8"/><path d="M16 17H8"/></svg>
+    <p>{notempty name="keyword"}没有找到匹配「{$keyword}」的文章{else /}还没有文章，开始写第一篇吧{/notempty}</p>
+    <a class="btn" href="/admin/article/create">新建文章</a>
+  </div>
+  {/notempty}
+</div>
+
+<script>
+function del(id){
+  if(!confirm('确定删除这篇文章？删除后不可恢复。'))return;
+  fetch('/admin/article/delete/'+id,{method:'POST'}).then(r=>r.json()).then(d=>{
+    if(d.code===0){ toast('已删除','ok'); setTimeout(function(){location.reload();},600); }
+    else toast(d.msg,'err');
+  }).catch(()=>toast('请求失败，请刷新页面重试','err'));
+}
+</script>
+{/block}

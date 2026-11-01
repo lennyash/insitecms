@@ -1,0 +1,216 @@
+{extend name="layout"}
+{block name="content"}
+<div class="pg-head">
+  <div>
+    <h2 class="pg">数据库备份</h2>
+    <div class="sub">整库导出为 .sql 文件，可下载到本地、也可随时恢复。<b>备份文件包含全站数据（含管理员密码哈希），请勿外传</b></div>
+  </div>
+  <button class="btn ghost" onclick="location.reload()">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 2v6h-6"/><path d="M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M3 22v-6h6"/><path d="M21 12a9 9 0 0 1-15 6.7L3 16"/></svg>
+    刷新列表
+  </button>
+</div>
+
+<style>
+/* 容量看板：与运行环境页同款的网格单元格（1px 缝 + 灰底做网格线），
+   这里不需要 banner，四格平铺已经够说明问题。 */
+.bk-sum{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:1px;
+  background:var(--line-soft);border-radius:7px;overflow:hidden}
+.bk-cell{background:#fff;padding:11px 14px}
+.bk-cell .k{font-size:11.5px;color:var(--ink3);margin-bottom:3px}
+.bk-cell .v{font-size:13.5px;color:var(--ink);font-weight:500;word-break:break-all;line-height:1.45}
+
+/* 备份文件名用等宽数字：db-20261018-1430.sql 里日期时间是主角，
+   表格里一列文件名扫过去要对齐才好看（tabular-nums 不改变字体，
+   只让数字等宽，中文字符不受影响） */
+.bk-name{font-variant-numeric:tabular-nums;font-size:13.5px}
+
+/* 操作列按钮组：右对齐 + 不换行。一列三个动作（下载/恢复/删除）
+   在窄表格里最容易挤成一团，flex + gap 让间距恒定，
+   td 的 padding 由 table 统一样式管，这里只管内部排版 */
+.bk-ops{display:flex;gap:8px;justify-content:flex-end;white-space:nowrap}
+/* 恢复按钮用主色实底而不是 ghost：这个页面真正的主角动作是「恢复」，
+   下载和删除是辅助。实底主色在全行灰底文字里足够跳出来 */
+.bk-ops .btn{flex:none}
+
+/* 上传输入框：默认 input 样式在 file 类型上会被浏览器原生按钮占掉左侧，
+   padding 调松一点、加上提示性 hint，视觉上和其它表单控件齐平 */
+#sqlFile{padding:8px 12px}
+#sqlFile::file-selector-button{padding:6px 12px;margin-right:10px;border:1px solid var(--line);
+  border-radius:var(--radius);background:#fafbfb;color:var(--ink2);font:inherit;font-size:13px;cursor:pointer}
+#sqlFile::file-selector-button:hover{background:var(--acc-soft);color:var(--acc);border-color:transparent}
+</style>
+
+<!-- 容量看板：备份前先让人看清「库多大、盘多空、能传多大」。
+     这三件事决定了这个页面上的每个操作能不能成，放在最上面
+     比放在某个卡片角落更容易在对的时间被看见。 -->
+<div class="card">
+  <div class="card-title">容量看板</div>
+  <div class="bk-sum">
+    <div class="bk-cell"><div class="k">数据库大小</div><div class="v">{$stats.db_text}</div></div>
+    <div class="bk-cell"><div class="k">磁盘剩余空间</div><div class="v">{$stats.free_text}</div></div>
+    <div class="bk-cell"><div class="k">保留份数</div><div class="v">{$stats.keep} 份（超出自动删最旧）</div></div>
+    <div class="bk-cell"><div class="k">上传恢复上限</div><div class="v">{$stats.upload_text}</div></div>
+  </div>
+</div>
+
+<!-- 立即备份。说明保留策略：用户必须知道「旧备份会被自动删掉」，
+     否则真出事时会以为第一份备份还在。 -->
+<div class="card">
+  <div class="card-title">立即备份</div>
+  <div class="hint" style="margin-top:0;margin-bottom:14px">
+    导出当前数据库全部表结构与数据，保存为 .sql 文件。<br>
+    系统只保留最近 <b>{$stats.keep}</b> 份备份，超出后自动删除最旧的——重要备份请及时下载到本地。<br>
+    备份文件存放在项目 <b>runtime/backups/</b> 目录（Web 无法直接访问），下载与删除都在本页完成。
+  </div>
+  <div class="btn-row">
+    <button class="btn" id="btnCreate">立即备份</button>
+  </div>
+</div>
+
+<!-- 备份列表 -->
+<div class="card">
+  <div class="card-title">备份文件</div>
+  {empty name="list"}
+  <!-- 空状态：入口就在本页上方的「立即备份」按钮，这里不再重复放一个 -->
+  <div class="empty">
+    <svg viewBox="0 0 24 24" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>
+    <p>还没有备份文件，点击上方「立即备份」创建</p>
+  </div>
+  {else /}
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>文件名</th><th>备份时间</th><th>大小</th><th style="text-align:right">操作</th></tr>
+      </thead>
+      <tbody>
+        {volist name="list" id="b"}
+        <tr>
+          <td><span class="bk-name">{$b.filename}</span></td>
+          <td>{$b.time}</td>
+          <td>{$b.size_text}</td>
+          <td>
+            <div class="bk-ops">
+              <a class="btn ghost sm" href="/admin/database/download/{$b.filename}">下载</a>
+              <button class="btn sm" onclick="doRestore('{$b.filename}')">恢复</button>
+              <button class="btn red sm" onclick="doDelete('{$b.filename}')">删除</button>
+            </div>
+          </td>
+        </tr>
+        {/volist}
+      </tbody>
+    </table>
+  </div>
+  {/empty}
+</div>
+
+<!-- 上传恢复。放在最后：它是「本地有更合适的备份」时的备用通道，
+     不是主路径。警告文案说清三件事——会覆盖什么、有没有安全网、
+     失败了怎么办。 -->
+<div class="card">
+  <div class="card-title">上传 .sql 文件恢复</div>
+  <div class="hint warn" style="margin-top:0;margin-bottom:14px">
+    适用于「在别的环境导出、或从本地计算机拿回备份」的场景。<br>
+    恢复会用文件内容<b>覆盖当前数据库的全部表与数据</b>；执行前系统会自动备份当前数据库作为安全网。<br>
+    仅支持本系统或 phpMyAdmin 导出的 .sql 文件，含触发器 / 存储过程的文件暂不支持。
+  </div>
+  <label>选择备份文件（.sql）</label>
+  <input type="file" id="sqlFile" accept=".sql">
+  <div class="hint" id="uploadHint">当前服务器上传上限约 {$stats.upload_text}{if condition="$stats.upload_limit <= 0"}，低于可用下限，请改用 FTP：把文件放到项目 runtime/backups/ 目录，重命名为 db-日期-时分秒.sql（如 db-20261018-143025.sql），再从上方列表恢复{/if}</div>
+  <div class="btn-row" style="margin-top:14px">
+    <button class="btn" id="btnUpload">上传并恢复</button>
+  </div>
+  <div class="hint" id="restoreStatus" style="display:none;margin-top:12px;color:var(--acc);font-weight:500"></div>
+</div>
+
+<div class="card">
+  <div class="card-title">清除运行缓存</div>
+  <div class="hint" style="margin-top:0;margin-bottom:14px">
+    删除模板编译产物与设置缓存（<code>runtime/</code> 下的 temp 与 cache 目录）。<br>
+    适用于：<b>切换前台主题后前台仍是旧样式</b>、改了模板代码但页面没变化、或页面显示异常。<br>
+    不会删除数据库备份、日志与登录状态。清理后自动刷新页面，缓存会在下次访问时重新生成。
+  </div>
+  <div class="btn-row" style="margin-top:0">
+    <button class="btn" id="btnClearCache">清除运行缓存</button>
+  </div>
+  <div class="hint" id="cacheStatus" style="display:none;margin-top:12px;color:var(--acc);font-weight:500"></div>
+</div>
+
+<script>
+/*
+  三个写操作的公共骨架：禁用按钮 + 状态文案 + 失败复位。
+  恢复是分钟级操作（逐条执行整库 SQL），期间用户很可能再点一次按钮——
+  不禁用的话同一次恢复跑两遍，第二遍会在第一遍的安全网上再叠一层，
+  白白吃掉一份保留名额，且两份「安全网」内容完全一样，纯浪费。
+*/
+function busy(on, text){
+  var st = document.getElementById('restoreStatus');
+  document.querySelectorAll('.btn').forEach(function(b){ b.disabled = on; });
+  if (on) { st.textContent = text || '处理中，请勿关闭页面…'; st.style.display = 'block'; }
+  else { st.style.display = 'none'; st.textContent = ''; }
+}
+// busy() 把「刷新列表」「立即备份」也一起禁掉了，失败复位时统一放行
+function unbusy(){ busy(false); }
+
+function post(url, okMsg){
+  return fetch(url, {method:'POST'}).then(function(r){ return r.json(); }).then(function(d){
+    if (d.code === 0) { toast(okMsg || d.msg, 'ok'); setTimeout(function(){ location.reload(); }, 1200); }
+    else { toast(d.msg, 'err'); unbusy(); }
+  }).catch(function(){ toast('请求失败，请刷新页面重试', 'err'); unbusy(); });
+}
+
+document.getElementById('btnCreate').onclick = function(){
+  busy(true, '正在导出全库数据，大库可能需要几十秒…');
+  post('/admin/database/create');
+};
+
+function doRestore(name){
+  if (!confirm('将用备份「' + name + '」覆盖当前数据库的全部数据。\n\n恢复前会自动备份当前数据库（安全网），完成后可在本页恢复安全网回到现状。\n\n确认继续？')) return;
+  busy(true, '正在恢复「' + name + '」，请勿关闭页面…');
+  post('/admin/database/restore/' + encodeURIComponent(name));
+}
+
+function doDelete(name){
+  if (!confirm('确定删除备份「' + name + '」？删除后无法恢复。')) return;
+  post('/admin/database/delete/' + encodeURIComponent(name), '已删除');
+}
+
+document.getElementById('btnUpload').onclick = function(){
+  var f = document.getElementById('sqlFile').files[0];
+  if (!f) { toast('请先选择 .sql 备份文件', 'err'); return; }
+  // 前端预检只挡明显错的（选了个 .txt），真正的校验在服务端：
+  // 扩展名白名单 + 大小上限都在 BackupService，前端这道只是省一次上传
+  if (!/\.sql$/i.test(f.name)) { toast('只支持 .sql 备份文件', 'err'); return; }
+  busy(true, '正在上传并恢复，请勿关闭页面…');
+  var fd = new FormData();
+  fd.append('file', f);
+  fetch('/admin/database/restoreUpload', {method:'POST', body:fd}).then(function(r){ return r.json(); }).then(function(d){
+    if (d.code === 0) { toast(d.msg, 'ok'); setTimeout(function(){ location.reload(); }, 1200); }
+    else { toast(d.msg, 'err'); unbusy(); }
+  }).catch(function(){ toast('上传失败，请刷新页面重试', 'err'); unbusy(); });
+};
+
+// 清缓存不用 busy()：它会把整页按钮都禁掉，而这个操作是秒级返回的，
+// 只禁用自己即可。清完立刻 reload，让前台下一次请求重新编译模板。
+document.getElementById('btnClearCache').onclick = function(){
+  var btn = this, st = document.getElementById('cacheStatus');
+  btn.disabled = true;
+  st.style.display = 'block';
+  st.textContent = '正在清理…';
+  fetch('/admin/database/clearCache', {method:'POST'}).then(function(r){ return r.json(); }).then(function(d){
+    if (d.code === 0) {
+      toast(d.msg || '缓存已清除', 'ok');
+      setTimeout(function(){ location.reload(); }, 1000);
+    } else {
+      st.textContent = d.msg || '清理失败';
+      st.style.color = '#b42318';
+      btn.disabled = false;
+    }
+  }).catch(function(){
+    st.textContent = '请求失败，请确认 runtime 目录可写';
+    st.style.color = '#b42318';
+    btn.disabled = false;
+  });
+};
+</script>
+{/block}

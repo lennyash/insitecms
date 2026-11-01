@@ -1,0 +1,112 @@
+{extend name="layout"}
+{block name="content"}
+<style>
+/* 个人信息：左侧头像+账号，右侧昵称；垂直居中，字段宽度收拢 */
+.pf-top{display:flex;align-items:center;gap:36px}
+.pf-left{display:flex;flex-direction:column;align-items:center;gap:10px;flex:none;width:96px}
+.pf-account{text-align:center;line-height:1.4;font-size:14px;color:var(--ink,#333);font-weight:500;word-break:break-all}
+.av-def{width:40px;height:40px;color:#fff;opacity:.95}
+.av-wrap{position:relative;width:84px;height:84px;flex:none;cursor:pointer;border-radius:50%}
+.av-prev{width:84px;height:84px;border-radius:50%;background:var(--acc);color:#fff;
+  display:flex;align-items:center;justify-content:center;font-size:30px;font-weight:600;overflow:hidden}
+.av-prev img{width:100%;height:100%;object-fit:cover;display:block}
+/* 头像上悬浮的小按钮：平时隐藏，hover 头像时浮现，提示可点击上传/修改 */
+.av-edit{position:absolute;right:-3px;bottom:-3px;width:28px;height:28px;border-radius:50%;
+  background:#fff;border:2px solid var(--acc);color:var(--acc);
+  display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer;
+  box-shadow:0 2px 6px rgba(0,0,0,.18);opacity:0;transform:scale(.82);transition:.18s}
+.av-wrap:hover .av-edit{opacity:1;transform:scale(1)}
+.av-edit svg{width:15px;height:15px}
+.av-wrap.uploading{opacity:.6;pointer-events:none}
+.pf-fields{flex:1;max-width:300px;display:flex;flex-direction:column;gap:6px;min-width:0}
+.pf-fields input{width:100%}
+.pf-hint{margin-top:18px;padding-top:14px;border-top:1px solid var(--line,#e8e8e8)}
+@media (max-width:620px){
+  .pf-top{flex-direction:column;align-items:center;gap:18px}
+  .pf-fields{max-width:none;width:100%}
+}
+</style>
+
+<div class="pg-head">
+  <div>
+    <h2 class="pg">个人中心</h2>
+    <div class="sub">修改昵称、登录密码与头像</div>
+  </div>
+</div>
+
+<div class="card" style="max-width:680px">
+  <div class="card-title">个人信息</div>
+  <div class="pf-top">
+    <div class="pf-left">
+      <div class="av-wrap" id="avWrap" title="点击头像即可上传或修改">
+        <div class="av-prev">{if condition="$user.avatar"}<img src="{$user.avatar}" alt="头像">{else/}<svg class="av-def" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>{/if}</div>
+        <button class="av-edit" id="pickAvatar" type="button" aria-label="上传或更改头像">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+        </button>
+        <input type="file" id="avatarFile" accept="image/jpeg,image/png,image/gif,image/webp" style="display:none">
+      </div>
+      <div class="pf-account">{$user.username}</div>
+    </div>
+    <div class="pf-fields">
+      <label>昵称</label>
+      <input id="nickname" value="{$user.nickname|default=''}" placeholder="展示用昵称，可留空">
+    </div>
+  </div>
+  <div class="hint pf-hint">点击头像即可上传或修改，支持 jpg / png / webp / gif，大小不超过 5MB</div>
+</div>
+
+<div class="card" style="max-width:680px">
+  <div class="card-title">修改密码</div>
+  <div class="sub" style="margin:-6px 0 16px">三项全部填写才会修改密码；留空则仅保存昵称。新密码至少 6 位。</div>
+  <label>原密码</label>
+  <input id="old_password" type="password" placeholder="输入当前使用的密码">
+  <label>新密码</label>
+  <input id="new_password" type="password" placeholder="至少 6 位">
+  <label>确认新密码</label>
+  <input id="confirm_password" type="password" placeholder="再输入一次新密码">
+  <div class="btn-row" style="margin-top:22px">
+    <button class="btn" id="save">保存</button>
+  </div>
+</div>
+
+<script>
+document.getElementById('save').onclick=function(){
+  const body=new URLSearchParams();
+  ['nickname','old_password','new_password','confirm_password'].forEach(k=>{
+    body.append(k, document.getElementById(k).value);
+  });
+  fetch('/admin/profile/save',{method:'POST',body}).then(r=>r.json()).then(d=>{
+    toast(d.msg, d.code===0?'ok':'err');
+    if(d.code===0){
+      ['old_password','new_password','confirm_password'].forEach(k=>document.getElementById(k).value='');
+    }
+  }).catch(()=>toast('保存失败，请刷新页面重试','err'));
+};
+
+// 头像上传：点击头像（含悬浮按钮）触发隐藏 file input，选完即传
+const avWrap=document.getElementById('avWrap');
+const avatarFile=document.getElementById('avatarFile');
+avWrap.onclick=function(){ avatarFile.click(); };
+avatarFile.onchange=function(){
+  const f=this.files[0];
+  if(!f){ return; }
+  const fd=new FormData();
+  fd.append('file', f);
+  avWrap.classList.add('uploading');
+  fetch('/admin/profile/avatar',{method:'POST',body:fd})
+    .then(r=>r.json()).then(d=>{
+      if(d.code===0){
+        document.querySelector('.av-prev').innerHTML='<img src="'+d.url+'" alt="头像">';
+        // 顶栏身份胶囊的头像一并刷新（无需整页刷新）
+        const tb=document.querySelector('.tb-who .avatar');
+        if(tb){ tb.innerHTML='<img src="'+d.url+'" alt="">'; }
+        toast(d.msg,'ok');
+      }else{
+        toast(d.msg,'err');
+      }
+    })
+    .catch(()=>toast('上传失败，请刷新后重试','err'))
+    .finally(()=>{ avWrap.classList.remove('uploading'); this.value=''; });
+};
+</script>
+{/block}

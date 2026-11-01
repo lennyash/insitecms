@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>{$page_title|default=''}{notempty name="page_title"} - {/notempty}{$settings.site_name|default='企业官网'}</title>
+<meta name="description" content="{$page_desc|default=$settings.seo_description|default=''}">
+<meta name="keywords" content="{$page_keywords|default=$settings.seo_keywords|default=''}">
+<link rel="icon" href="/static/brand/favicon.svg" type="image/svg+xml">
+<link rel="alternate icon" href="/favicon.ico">
+{php}
+  // canonical / og:url 优先使用后台设置的站点网址，未设置时回退自动探测当前域名
+  $siteUrlSetting = rtrim((string)($settings['site_url'] ?? ''), '/');
+  $seoCanonical = $siteUrlSetting !== '' ? $siteUrlSetting . request()->url() : request()->url(true);
+  // JSON-LD 站点地址（首页/文章/产品三个 jsonld 块复用）：同样优先后台设置，未设置时探测域名
+  // 定义在这里而不是各子模板里各写一遍：子模板 block 与父模板编译在同一作用域，此处可见
+  $ldSite = rtrim((string)($settings['site_url'] ?? ''), '/');
+  if ($ldSite === '') { $ldSite = rtrim(request()->domain(), '/'); }
+  // 固定页面导航项的可见性：页面不存在时自动隐藏，避免导航点进去 404
+  $hasAbout   = \app\service\PageService::exists('about');
+  $hasContact = \app\service\PageService::exists('contact');
+  // 单页 slug 的导航高亮：非单页控制器不传该变量，这里自愈，避免模板报未定义变量
+  $page_slug = (string)($page_slug ?? '');
+  // 页脚产品分类：catNav 返回 [分类名 => 数量]，这里构造出带转义 URL 的列表
+  // （分类名多为中文，必须 rawurlencode；URL 里的中文参数由 PHP 自动解码）
+  $catList = [];
+  foreach (\app\service\ProductService::catNav() as $catName => $cnt) {
+    $catList[] = ['name' => $catName, 'url' => rawurlencode((string)$catName), 'cnt' => (int)$cnt];
+  }
+  // 主题静态资源引用参数：主题名拼 /theme-static/<主题>/... 路径，
+  // 版本号取 assets/theme.css 的最后修改时间——改完样式不用手动改版本，
+  // 浏览器缓存会自动失效重建。
+  $themeName = \app\service\ThemeService::active();
+  $cssFile = \app\service\ThemeService::rootPath() . $themeName . '/assets/theme.css';
+  $themeVer = is_file($cssFile) ? (string)filemtime($cssFile) : '1';
+{/php}
+<link rel="canonical" href="{$seoCanonical}">
+<meta property="og:title" content="{$page_title|default=$settings.site_name|default='企业官网'}">
+<meta property="og:description" content="{$page_desc|default=$settings.seo_description|default=''}">
+<meta property="og:type" content="{notempty name="article"}article{else /}website{/notempty}">
+<meta property="og:url" content="{$seoCanonical}">
+{notempty name="page_image"}<meta property="og:image" content="{$page_image}">{/notempty}
+<meta name="twitter:card" content="summary">
+{block name="css"}{/block}
+{block name="jsonld"}{/block}
+<!-- 全站样式外置到 assets/theme.css：可被浏览器缓存，改样式不必重编译模板 -->
+<link rel="stylesheet" href="/theme-static/{$themeName|default='enterprise'}/assets/theme.css?v={$themeVer}">
+</head>
+<body>
+
+<!-- ============ 顶栏 ============ -->
+<div class="topbar"><div class="wrap">
+  <div class="tb-tag">{$settings.site_slogan|default='专业稳健的企业服务'}</div>
+  <div class="tb-r">
+    {notempty name="settings.site_phone"}
+    <span><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></svg>{$settings.site_phone}</span>
+    {/notempty}
+    {notempty name="settings.site_email"}
+    <span><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><path d="M22 6l-10 7L2 6"/></svg>{$settings.site_email}</span>
+    {/notempty}
+  </div>
+</div></div>
+
+<!-- ============ 主导航 ============ -->
+<header class="site-head">
+  <div class="wrap">
+    <a class="logo" href="/">
+      <!-- 站点标志直接写死在本文件里，不走后台上传：换品牌改这一行即可。
+           浅底版 insitecms-icon.svg，页脚那块深底用 insitecms-icon-dark.svg。 -->
+      <span class="logo-mark"><img src="/static/brand/insitecms-icon.svg" alt="InsiteCMS"></span>
+      <span>{$settings.site_name|default='企业官网'}</span>
+    </a>
+    <nav class="menu">
+      <a href="/" class="{eq name="navOn" value="index"}on{/eq}">首页</a>
+      {if condition="$showProduct"}<a href="/product" class="{eq name="navOn" value="product"}on{/eq}">产品中心</a>{/if}
+      {if condition="$showArticle"}<a href="/article" class="{eq name="navOn" value="news"}on{/eq}">新闻动态</a>{/if}
+      {if condition="$hasAbout"}<a href="/page/about" class="{eq name="page_slug" value="about"}on{/eq}">关于我们</a>{/if}
+      {if condition="$hasContact"}<a href="/page/contact" class="{eq name="page_slug" value="contact"}on{/eq}">联系我们</a>{/if}
+    </nav>
+    <div class="head-cta">
+      {if condition="$hasContact"}<a class="btn btn-pri btn-sm" href="/page/contact">获取方案</a>{/if}
+      <button class="burger" id="burger" aria-label="打开菜单" aria-expanded="false"><span></span><span></span><span></span></button>
+    </div>
+  </div>
+  <div class="mobile-nav" id="mobileNav">
+    <div class="wrap">
+      <a href="/" class="{eq name="navOn" value="index"}on{/eq}">首页</a>
+      {if condition="$showProduct"}<a href="/product" class="{eq name="navOn" value="product"}on{/eq}">产品中心</a>{/if}
+      {if condition="$showArticle"}<a href="/article" class="{eq name="navOn" value="news"}on{/eq}">新闻动态</a>{/if}
+      {if condition="$hasAbout"}<a href="/page/about">关于我们</a>{/if}
+      {if condition="$hasContact"}<a href="/page/contact">联系我们</a>{/if}
+    </div>
+  </div>
+</header>
+
+{block name="content"}{/block}
+
+<!-- ============ 页脚 ============ -->
+<footer class="foot"><div class="wrap">
+  <div class="foot-grid">
+    <div>
+      <!-- 页脚底色是 #0f1b2e，浅底版那块 #0b1220 会直接糊进背景，
+           兜底必须用深底版（半透明白衬底 + 青色描边才立得住）。 -->
+      <div class="f-logo"><span class="logo-mark"><img src="/static/brand/insitecms-icon-dark.svg" alt="InsiteCMS"></span>{$settings.site_name|default='企业官网'}</div>
+      <p>{$settings.seo_description|default='专业稳健的企业服务提供商。'}</p>
+    </div>
+    <div>
+      {if condition="$showProduct"}
+      <h5>产品与服务</h5>
+      <ul>
+        <li><a href="/product">全部产品</a></li>
+        {foreach name="catList" id="catItem" index="catIdx"}
+        <li><a href="/product?cat={$catItem.url}">{$catItem.name}</a></li>
+        {/foreach}
+      </ul>
+      {/if}
+    </div>
+    <div>
+      <h5>关于公司</h5>
+      <ul>
+        {if condition="$hasAbout"}<li><a href="/page/about">公司简介</a></li>{/if}
+        <li><a href="/article">新闻动态</a></li>
+        {if condition="$hasContact"}<li><a href="/page/contact">联系我们</a></li>{/if}
+        <li><a href="/sitemap.xml">站点地图</a></li>
+      </ul>
+    </div>
+    <div>
+      <h5>联系方式</h5>
+      <ul class="f-contact">
+        {notempty name="settings.site_address"}
+        <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg><span>{$settings.site_address}</span></li>
+        {/notempty}
+        {notempty name="settings.site_phone"}
+        <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></svg><span>{$settings.site_phone}</span></li>
+        {/notempty}
+        {notempty name="settings.site_email"}
+        <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><path d="M22 6l-10 7L2 6"/></svg><span>{$settings.site_email}</span></li>
+        {/notempty}
+      </ul>
+    </div>
+  </div>
+  <div class="foot-bot">
+    <span>© {:date('Y')} {$settings.site_name|default='企业官网'}{notempty name="settings.icp_no"} · <a href="https://beian.miit.gov.cn" rel="nofollow">{$settings.icp_no}</a>{/notempty}</span>
+    <!-- 页脚署名：与 insite 主题共用 PoweredByService 的同一份数据，
+         指向开源项目本身（仓库 / 协议 / 镜像），让用的人能找到源码。 -->
+    <span class="powered-by">
+      {notempty name="poweredBy"}
+      {if condition="$poweredBy.enabled"}
+      <span>{$poweredBy.label}</span>
+      <a class="pb-name" href="{$poweredBy.url}" target="_blank" rel="noopener nofollow">{$poweredBy.name}</a>
+      {if condition="$poweredBy.showVersion && $poweredBy.version"}<span class="pb-ver">v{$poweredBy.version}</span>{/if}
+      {if condition="$poweredBy.showLicense && $poweredBy.license"}
+      <span class="pb-sep">|</span>
+      <a href="{$poweredBy.licenseUrl}" target="_blank" rel="noopener nofollow">{$poweredBy.license}</a>
+      {/if}
+      {if condition="$poweredBy.links"}
+      <span class="pb-sep">|</span>
+      <span class="pb-links">
+      {volist name="poweredBy.links" id="l"}
+        <a href="{$l.url}" target="_blank" rel="noopener nofollow">{$l.label}</a>
+      {/volist}
+      </span>
+      {/if}
+      {else /}
+      <!-- 站长关掉了署名，但 MIT 协议要求保留版权声明，这里给一句最小声明 -->
+      <span>本站由 InsiteCMS 驱动</span>
+      {/if}
+      {/notempty}
+      · Enterprise Theme
+    </span>
+  </div>
+</div></footer>
+
+<!-- 全站脚本外置到 assets/theme.js：不含模板变量，纯静态可长期缓存 -->
+<script src="/theme-static/{$themeName|default='enterprise'}/assets/theme.js?v={$themeVer}" defer></script>
+</body>
+</html>

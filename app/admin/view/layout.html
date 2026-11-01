@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<!-- 后台标签页也换成新标志。原来只有一个 public/favicon.ico（通用图标），
+     后台和前台共用，看不出是不是本站。svg 版在支持它的浏览器上更清晰，
+     ico 保留作为老浏览器兜底。 -->
+<link rel="icon" href="/static/brand/favicon.svg" type="image/svg+xml">
+<link rel="alternate icon" href="/favicon.ico">
+<title>后台 - {$title|default='InsiteCMS 后台'}</title>
+<style>
+:root{
+  --acc:#173d36; --acc-deep:#0f2b26; --acc-soft:#e3ede9; --acc-hover:#1f4f47;
+  --ink:#0c0e11; --ink2:#3d444e; --ink3:#79828e;
+  --line:#dfe2e6; --line-soft:#eceef0; --bg:#f4f5f6;
+  --red:#b3382f; --red-soft:#fdecea;
+  --radius:6px;
+  --shadow:0 1px 2px rgba(12,14,17,.04), 0 4px 16px rgba(12,14,17,.05);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font:15px/1.7 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);-webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration:none}
+::selection{background:var(--acc-soft)}
+
+/* ============ 整体框架 ============ */
+.shell{display:grid;grid-template-columns:232px 1fr;min-height:100vh}
+
+/* ============ 侧边栏 ============ */
+.side{background:linear-gradient(180deg,#143f38 0%,var(--acc-deep) 100%);color:#cfe0db;display:flex;flex-direction:column;position:sticky;top:0;height:100vh}
+/* 品牌区用正式标志图片，不再手搓「图标+文字」两件套。
+   原来那套 .mark + <b> 是 CSS 画的，和资产库里的 SVG 是两份东西，
+   改一处会漏另一处；现在只指向 /static/brand/ 那一份。
+
+   高度定 44px 而不是撑满：侧栏 232px，去掉左右 18px padding 后可用 196px，
+   标志是 289×80（3.6:1），按宽度撑满会高到 54px，比原来的品牌区高出一截、
+   把下面的导航往下顶。44px 高对应宽 159px，留白更舒服，
+   整体高度和原来 60px 的品牌区持平。 */
+.side .brand{display:flex;align-items:center;padding:0 18px;height:60px;flex:none}
+.side .brand img{height:50px;width:auto;display:block}
+.side nav{padding:10px 12px;flex:1;overflow-y:auto;
+  /* 窄窗口下导航项会超出侧栏高度，这时候必须有滚动能力（侧栏是
+     height:100vh 的独立列，不会跟页面一起滚），但深绿底上那条系统
+     默认灰滚动条太扎眼了。做法是平时完全透明，鼠标移进侧栏时才
+     浮现一根 6px 浅色细条：滚动能力保留，视觉上平时是干净的。 */
+  scrollbar-width:thin;
+  scrollbar-color:transparent transparent;
+}
+.side:hover nav{scrollbar-color:rgba(255,255,255,.32) transparent}
+.side nav::-webkit-scrollbar{width:6px;height:6px}
+.side nav::-webkit-scrollbar-track{background:transparent}
+.side nav::-webkit-scrollbar-thumb{background:transparent;border-radius:3px}
+.side:hover nav::-webkit-scrollbar-thumb{background:rgba(255,255,255,.32)}
+.side nav::-webkit-scrollbar-thumb:hover{background:rgba(255,255,255,.5)}
+/* 分组标题也压紧：原本 padding 10px 12px 6px，每个标签占 40px 出头，
+   三个就是 120px。导航项本来就靠图标和文字自解释，分组标签淡一点就行 */
+.side .nav-label{font-size:11px;color:rgba(207,224,219,.45);letter-spacing:.12em;padding:12px 12px 5px}
+/* 用 :first-of-type 而不是 :first-child——后者要求它是 nav 的第一个
+   子元素，而删掉「总览」标题后 nav 的首个子元素变成了「概览」那个 <a>，
+   这条规则就再也匹配不上「内容管理」，顶部会多留 8px 空当。
+   :first-of-type 说的是「同类中的第一个」，语义上才是这里要的。 */
+.side .nav-label:first-of-type{padding-top:4px}
+.side a.nav-item{display:flex;align-items:center;gap:11px;padding:9px 12px;border-radius:var(--radius);font-size:14px;color:#cfe0db;transition:background .15s,color .15s;margin-bottom:2px}
+.side a.nav-item svg{width:16px;height:16px;stroke:currentColor;flex:none;opacity:.85}
+.side a.nav-item:hover{background:rgba(255,255,255,.07);color:#fff}
+.side a.nav-item.on{background:rgba(255,255,255,.13);color:#fff;font-weight:500}
+.side a.nav-item.on svg{opacity:1}
+
+/* ============ 主区域 ============ */
+.main{display:flex;flex-direction:column;min-width:0}
+.topbar{height:60px;background:#fff;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 28px;position:sticky;top:0;z-index:50}
+.topbar .crumb{font-size:13px;color:var(--ink3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.topbar .crumb b{color:var(--ink);font-weight:600;font-size:15px;margin-left:6px}
+.content{padding:28px;max-width:1180px;width:100%}
+
+/* ---- 顶部栏右侧操作区 ----
+   「查看网站」和「退出登录」原来挂在侧栏底部，常驻占掉 113px 高度，
+   而导航项一多侧栏就溢出（700px 高的窗口实测溢出 45px）。
+   顶部栏右侧本来就空着 830px，把这两个操作挪上来是纯赚：
+   侧栏少一层，导航区可用高度直接多出 113px。 */
+.tb-actions{display:flex;align-items:center;gap:10px;flex:none}
+/* 「访问首页」用带文字的按钮而不是裸图标：
+   裸外链图标在后台语境里有两个问题——一是语义太弱，
+   那个「方框带箭头」的图标更像「复制链接/在新窗口打开」而不是「去看我的站」；
+   二是顶部栏右侧全是图形元素时，用户得逐个悬停才知道是干什么的。
+   文字按钮把「我要去前台看效果」这个意图直接写出来，不需要猜。 */
+.tb-btn{height:34px;padding:0 13px;display:inline-flex;align-items:center;gap:7px;border-radius:var(--radius);
+  font-size:13.5px;color:var(--ink2);background:#fff;border:1px solid var(--line);
+  transition:background .15s,color .15s,border-color .15s}
+.tb-btn svg{width:15px;height:15px;stroke:currentColor;flex:none}
+.tb-btn:hover{background:var(--acc-soft);color:var(--acc);border-color:transparent}
+.tb-btn.icon{padding:0;width:34px;justify-content:center}
+/* 身份胶囊化了之后不再需要分隔线：胶囊的浅色衬底本身就把
+   按钮组和身份区隔开了，再加一条线是双重强调。 */
+
+/* 管理员身份标识（纯展示，不可点）
+   【这里原来是一个下拉按钮，用户只要「有身份信息」不要「下拉菜单」】
+   所以保留头像 + 名字，去掉的只有三样：点开的菜单、右侧的箭头、
+   以及 hover 变色的手型感。留下的必须让人一眼看出「这是标签，不是入口」——
+   少一个箭头不够，按钮底色和 hover 高亮也一起去掉，
+   否则它看着能点、点下去没反应，比纯文字更让人困惑。
+   个人中心与退出登录只在侧栏底部出现，那才是真正的入口。 */
+/* 身份标识做成胶囊：浅墨绿衬底和头像(--acc 深绿)同色系，圆角 999px。
+   左 padding 3px 让头像贴边（头像本身圆形，贴边才是标准胶囊样式），
+   右边 14px 给名字留呼吸感。 */
+.tb-who{display:flex;align-items:center;gap:8px;flex:none;
+  background:var(--acc-soft);border-radius:999px;padding:3px 14px 3px 3px}
+.tb-who .avatar{width:30px;height:30px;border-radius:50%;background:var(--acc);color:#fff;
+  display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;flex:none;letter-spacing:.02em;overflow:hidden}
+/* 自定义头像：圆形铺满胶囊里的 30×30 头像位，object-fit 避免拉伸变形 */
+.tb-who .avatar img{width:30px;height:30px;border-radius:50%;object-fit:cover;display:block}
+.tb-who .uname{font-size:13.5px;color:var(--ink);font-weight:500;white-space:nowrap}
+
+/* 当前页高亮：顶栏入口不像侧栏那样有「当前位置」的参照物，
+   点进运行环境之后如果不点亮，用户会以为按钮没生效 */
+.tb-btn.is-active{background:var(--acc-soft);color:var(--acc);border-color:transparent}
+
+/* ============ 侧栏底部账号区 ============ */
+/* 个人中心 + 退出登录，两个动作只有这一份入口。
+   这里不放身份行：顶栏右侧常驻着头像 + 名字，
+   再在左下角重复一次是同一份信息出现两遍。
+   而且导航末尾的身份行会让人以为点它有反应——
+   它既不是按钮也没有去处，只是一段字。 */
+.side-foot{flex:none;padding:8px 12px 12px;border-top:1px solid rgba(255,255,255,.09);margin-top:auto}
+/* 沿用 nav-item 的骨架（同样的高亮/悬停规则），
+   这样「当前在个人中心页」能自动高亮，和其它菜单项表现一致。 */
+.side-foot a.nav-item{margin-bottom:0}
+.side-foot a.nav-item.danger{color:#ffb3ae}
+.side-foot a.nav-item.danger:hover{background:rgba(255,120,110,.16);color:#fff}
+
+/* 窄屏（≤1080px）侧栏整体变成横向一条。账号区在这里必须【移出侧栏】：
+
+   实测踩过的坑——侧栏是 overflow-x:auto 的滚动容器，导航项已经占满宽度，
+   账号区无论放在导航前面（auto 顶右）还是后面（顺排），都会落在滚动区外，
+   1000px 及以下两个入口全被裁掉、根本点不到（720px 以下只剩图标也照样在区外）。
+   「排版上没问题」不等于「点得到」，这里只能换位置。
+
+   所以窄屏下把账号区移到顶栏右侧（position:fixed 脱离滚动容器）。
+   它是【唯一】的账号入口了——顶栏的管理员下拉已删除，别再加回来。 */
+@media(max-width:1080px){
+  .side-foot{position:fixed;top:0;right:0;z-index:70;display:flex;align-items:center;gap:2px;
+    padding:0 14px 0 4px;margin:0;height:54px;
+    background:linear-gradient(180deg,#143f38 0%,var(--acc-deep) 100%)}
+  .side-foot a.nav-item{padding:7px 9px;margin:0;font-size:13.5px}
+}
+/* 注意：只留图标的 720px 断点必须写在 1080px 之后。
+   同等特异度下后写的整条规则会覆盖前者，顺序反了
+   padding-right:84px 会被 216px 盖掉、图标区留出两倍空当。 */
+@media(max-width:720px){
+  .side-foot a.nav-item span{display:none}
+  .side-foot a.nav-item{padding:7px 8px}
+  .topbar .tb-actions{padding-right:84px}
+}
+@media(max-width:1080px){
+  /* 账号区 fixed 到顶栏右侧了，.tb-actions 里的「访问首页/运行环境」
+     会被压在它下面。给右侧留出账号区的宽度（文字可见时约 208px）。
+     padding-right 加在 tb-actions 上而不是 topbar：不挪面包屑，
+     只让右侧这一组避让，标题仍可占满左侧。 */
+  .topbar .tb-actions{padding-right:216px}
+}
+
+/* ============ 页面标题 ============ */
+.pg-head{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:22px;flex-wrap:wrap}
+.pg-head .sub{font-size:13px;color:var(--ink3);margin-top:4px}
+h2.pg{font-size:21px;font-weight:650;letter-spacing:-.01em}
+
+/* ============ 卡片 ============ */
+.card{background:#fff;border-radius:10px;padding:26px 28px;box-shadow:var(--shadow);margin-bottom:22px;border:1px solid rgba(223,226,230,.6)}
+.card:last-child{margin-bottom:0}
+.card .card-title{font-size:14px;font-weight:600;margin-bottom:18px;display:flex;align-items:center;gap:8px}
+.card .card-title::before{content:"";width:3px;height:14px;background:var(--acc);border-radius:2px}
+
+/* ============ 表单 ============ */
+label{display:block;font-size:13px;color:var(--ink2);margin:16px 0 6px;font-weight:500}
+label:first-child{margin-top:0}
+label .req{color:var(--red);margin-left:2px}
+input,select,textarea{width:100%;padding:9px 12px;border:1px solid var(--line);border-radius:var(--radius);font:inherit;font-size:14px;background:#fff;color:var(--ink);transition:border-color .15s, box-shadow .15s}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--acc);box-shadow:0 0 0 3px rgba(23,61,54,.1)}
+input::placeholder,textarea::placeholder{color:#a8aeb8}
+textarea{resize:vertical;min-height:72px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+/* 两栏布局内的 label 恢复上边距（避免被 label:first-child 清零后紧贴上一行输入框） */
+.row div > label{margin-top:18px}
+
+/* ============ 按钮 ============ */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:9px 18px;background:var(--acc);color:#fff;border:0;border-radius:var(--radius);font:inherit;font-size:14px;font-weight:500;cursor:pointer;transition:background .15s,transform .05s;white-space:nowrap}
+.btn:hover{background:var(--acc-hover)}
+.btn:active{transform:translateY(1px)}
+.btn.gray{background:#e9ebee;color:var(--ink2)}
+.btn.gray:hover{background:#dfe2e6}
+.btn.red{background:var(--red)}
+.btn.red:hover{background:#9c2f27}
+.btn.ghost{background:#fff;color:var(--ink2);border:1px solid var(--line)}
+.btn.ghost:hover{border-color:var(--ink3);background:#fafbfb}
+.btn.sm{padding:6px 13px;font-size:13px}
+.btn-row{display:flex;gap:10px;flex-wrap:wrap}
+
+/* ============ 表格 ============ */
+.table-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:12px 14px;border-bottom:1px solid var(--line-soft);vertical-align:middle}
+th{color:var(--ink3);font-weight:600;font-size:12.5px;letter-spacing:.04em;white-space:nowrap;background:#fafbfb}
+tbody tr{transition:background .12s}
+tbody tr:hover{background:#f7f9f8}
+tbody tr:last-child td{border-bottom:0}
+td .cell-title{font-weight:500}
+/* 表格里可点的标题不再加下划线（就近已是整行可点、hover 反白，
+   一排标题再带下划线反而显脏）；hover 时文字随主色以作呼应即可。
+   概览页不可点的草稿 span 同样适用此规则，保持一眼区分不出链接/纯文本 */
+td .cell-title:hover{color:var(--acc)}
+td .muted{color:var(--ink3);font-size:13px}
+td input{padding:6px 10px;font-size:13px}
+
+/* 状态标签 */
+.tag{display:inline-flex;align-items:center;gap:5px;font-size:12px;padding:2px 10px;border-radius:20px;font-weight:500;white-space:nowrap}
+.tag::before{content:"";width:5px;height:5px;border-radius:50%;background:currentColor}
+.tag.pub{background:var(--acc-soft);color:var(--acc)}
+.tag.draft{background:#eef0f2;color:var(--ink3)}
+.tag.sched{background:#e8f1fb;color:#2b6cb0;margin-left:6px}
+.tag.sched::before{background:#3182ce}
+.tag.top{background:#fdf3e3;color:#9a6b1f;margin-left:6px}
+.tag.top::before{background:#d99a26}
+
+/* 表单提示文字 */
+.hint{font-size:12px;color:var(--ink3);line-height:1.6;margin-top:6px}
+.hint.warn{color:#9a6b1f}
+
+/* ---- 标签令牌输入（文章/产品编辑页）----
+   类名刻意避开已有的 .tag —— 那个是列表页的「已发布/草稿」状态标签，
+   两者语义无关，撞名会让状态标签白捡一套 chip 样式。
+   外层 .tagbox 看起来是一个输入框（边框、聚焦光晕都在这层），
+   里面的 input 必须去掉自己的边框，否则会出现「框套框」。 */
+.tagbox{display:flex;flex-wrap:wrap;gap:6px;padding:6px 8px;min-height:40px;
+  border:1px solid var(--line);border-radius:var(--radius);background:#fff;
+  cursor:text;transition:border-color .15s, box-shadow .15s}
+.tagbox.focus{border-color:var(--acc);box-shadow:0 0 0 3px rgba(23,61,54,.1)}
+/* input 宽度自适应剩余空间：flex:1 + min-width 让它既能吃掉空位，
+   又不会在令牌多了以后被压到看不见 */
+.tagbox input{flex:1 1 90px;min-width:90px;width:auto;padding:3px 4px;
+  border:0;background:none;font-size:14px;line-height:1.7}
+.tagbox input:focus{outline:none;box-shadow:none}
+.tag-chip{display:inline-flex;align-items:center;gap:5px;font-size:12.5px;line-height:1.6;
+  padding:2px 4px 2px 10px;border-radius:20px;background:var(--acc-soft);color:var(--acc);
+  white-space:nowrap;max-width:100%}
+.tag-chip b{font-weight:500;overflow:hidden;text-overflow:ellipsis}
+/* × 做成 18px 的正圆热区：12px 的字号下×只有五六像素，
+   手指也好鼠标也好都很难点准。hover 给深底强调它是可删的 */
+.tag-chip .x{width:18px;height:18px;border-radius:50%;display:inline-flex;align-items:center;
+  justify-content:center;flex:none;font-size:13px;line-height:1;color:var(--ink3);cursor:pointer}
+.tag-chip .x:hover{background:var(--acc);color:#fff}
+/* 已有标签的联想下拉。absolute 定位在 .tag-wrap 里而不是 float 到页面：
+   下拉要跟着输入框走，且不能把下面的卡片顶开 */
+.tag-wrap{position:relative}
+.tag-sug{display:none;position:absolute;left:0;right:0;top:100%;margin-top:4px;z-index:20;
+  max-height:186px;overflow-y:auto;background:#fff;border:1px solid var(--line);
+  border-radius:var(--radius);box-shadow:0 6px 20px rgba(12,14,17,.1);padding:4px}
+.tag-sug.show{display:block}
+.tag-sug div{padding:7px 10px;border-radius:4px;font-size:13.5px;color:var(--ink2);cursor:pointer}
+.tag-sug div:hover,.tag-sug div.on{background:var(--acc-soft);color:var(--acc)}
+.tag-sug .none{padding:7px 10px;font-size:12.5px;color:var(--ink3);cursor:default}
+.tag-sug .none:hover{background:none;color:var(--ink3)}
+
+/* 空状态 */
+.empty{padding:52px 20px;text-align:center;color:var(--ink3)}
+.empty svg{width:44px;height:44px;stroke:var(--line);margin-bottom:14px}
+.empty p{font-size:14px;margin-bottom:18px}
+
+/* 分页 */
+.pager{display:flex;gap:6px;margin-top:18px;align-items:center;flex-wrap:wrap}
+.pager a,.pager span{min-width:34px;height:34px;padding:0 10px;display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--line);border-radius:var(--radius);font-size:13px;color:var(--ink2);background:#fff}
+.pager a:hover{border-color:var(--acc);color:var(--acc)}
+.pager .on{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:500}
+.pager .info{margin-left:auto;color:var(--ink3);font-size:13px;border:0;background:none}
+
+/* 搜索区 */
+.search-bar{display:flex;gap:10px;margin-bottom:18px;flex-wrap:wrap}
+.search-bar input{max-width:300px}
+
+/* ============ 提示 toast ============ */
+#toast{position:fixed;top:20px;left:50%;transform:translateX(-50%) translateY(-16px);background:var(--ink);color:#fff;font-size:14px;padding:11px 22px;border-radius:8px;box-shadow:0 8px 28px rgba(12,14,17,.25);opacity:0;pointer-events:none;transition:opacity .25s,transform .25s;z-index:9999;max-width:80vw}
+#toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+#toast.ok{background:var(--acc)}
+#toast.err{background:var(--red)}
+
+/* 编辑页两栏布局：仅「发布」卡 sticky 常驻（z-index 保证绘制在下方 SEO 卡之上） */
+.edit-grid{display:grid;grid-template-columns:1fr 300px;gap:22px;align-items:start}
+.edit-grid aside .card:first-child{position:sticky;top:82px;z-index:5}
+@media(max-width:1024px){.edit-grid{grid-template-columns:1fr}.edit-grid aside .card:first-child{position:static}}
+
+/* ============ 响应式 ============ */
+/* 断点定在 1080px：侧栏 232px 是固定的，内容区低于 ~800px 时
+   概览页的四张统计卡和双栏都会挤坏（实测 861px 时内容区只剩 614px，
+   卡片压成 2+2、表格只剩「标题」一列）。原来断在 860px 太晚了，
+   861~1080px 这段完全没人管。 */
+@media(max-width:1080px){
+  .shell{grid-template-columns:1fr}
+  .side{position:static;height:auto;flex-direction:row;align-items:center;overflow-x:auto;padding:0 10px}
+  .side .brand{border:0;padding:0 12px 0 4px;height:auto;flex:none}
+  /* 侧栏变横排后要和导航项挤一行，标志收到 32px 高，
+     再大就会把「概览」顶出可视区（侧栏是 overflow-x:auto 的横向滚动容器） */
+  .side .brand img{height:32px}
+  .side nav{display:flex;padding:0;gap:2px;flex:none;overflow:visible}
+  .side .nav-label{display:none}
+  .side a.nav-item{white-space:nowrap;margin:0}
+  .content{padding:18px}
+  .row{grid-template-columns:1fr}
+  .topbar{padding:0 18px}
+}
+/* 顶栏挤不下时，身份标识只留头像。
+   名字要等到600px 以下才藏：那之前左侧面包屑还有富余，
+   而名字比头像占的地方多得多，是顶栏里最先把预算用完的一项。 */
+@media(max-width:620px){
+  .tb-who .uname{display:none}
+  /* 名字藏掉后胶囊里只剩头像，右 padding 比左大 11px 会歪，
+      收成对称的 3px，整枚胶囊就是一个 36px 的圆 */
+  .tb-who{padding:3px}
+}
+</style>
+</head>
+<body>
+<div class="shell">
+<aside class="side">
+  <!-- 深底版：侧栏背景是墨绿渐变，浅底版的深色图标块会和背景糊在一起 -->
+  <a class="brand" href="/admin"><img src="/static/brand/insitecms-montserrat-dark.svg" alt="InsiteCMS"></a>
+  <nav>
+    <!-- 原来「概览」上面有个「总览」分组标题，下面又只有它一项，
+         等于给单个菜单项套了个分组——标题的分类作用没兑现，纯占一行的视觉。
+         概览是登录后的默认落地页，本身就是入口，不需要分组。
+         删掉后「内容管理」成为首个 nav-label，:first-child 规则
+         （padding-top:4px）自动接管间距，不需要补任何样式。 -->
+    <a class="nav-item" href="/admin" data-exact="1"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 17.5h7M17.5 14v7"/></svg>概览</a>
+    <div class="nav-label">内容管理</div>
+    <a class="nav-item" href="/admin/article"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M16 13H8"/><path d="M16 17H8"/><path d="M10 9H8"/></svg>文章管理</a>
+    <!-- 文章分类不在侧栏，收进文章列表页了。
+         查过全项目：分类只有两处消费 —— 写文章时的「所属分类」下拉，
+         前台文章列表页的筛选 tab；前台导航栏里写死「新闻动态」，根本没渲染分类。
+         也就是说分类只是文章的一个分组维度，跟文章管理不是一个量级的东西，
+         单独占一个顶级菜单项与它的实际用途不匹配。
+         入口在 /admin/article（列表页顶部「文章分类」按钮 + 分类速览条）。 -->
+    {if condition="isset($showProduct) and $showProduct"}
+    <a class="nav-item" href="/admin/product"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.59 13.41 13.42 20.6a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><path d="M7 7h.01"/></svg>产品管理</a>
+    {/if}
+    <a class="nav-item" href="/admin/page"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 3h16a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M8 7h8M8 11h8M8 15h5"/></svg>页面管理</a>
+    <a class="nav-item" href="/admin/media"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>媒体库</a>
+    <div class="nav-label">系统设置</div>
+    <a class="nav-item" href="/admin/module"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 17.5h7M17.5 14v7"/></svg>模块开关</a>
+    <a class="nav-item" href="/admin/setting"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>站点设置</a>
+    <!-- 数据库备份归「系统设置」而不是内容管理：它服务的对象是整站数据的安全，
+         不是日常内容生产。放在站点设置旁边——「站点要出问题时的退路」，
+         和「站点长什么样」在同一个心理位置。 -->
+    <a class="nav-item" href="/admin/database"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>数据库备份</a>
+  </nav>
+  <!-- 账号区：个人中心 + 退出登录。
+       用 nav-item 同一个类，让「当前在个人中心页」的高亮逻辑不用重写。
+       margin-top:auto 把它压到侧栏最底部：nav 是 flex:1，
+       菜单少的时候它会自动吃掉多余空间。 -->
+  <div class="side-foot">
+    <!-- 原来这里有一行身份信息（头像 + 名字 + 「站点管理员」），已删：
+         用户要求左下角「只要个人中心、退出登录两个按钮」。
+         身份信息并没有消失，挪到了顶栏右侧（.tb-who）常驻，
+         不在这一处重复出现，也不让同一份信息散在两个地方。 -->
+    <a class="nav-item" href="/admin/profile"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg><span>个人中心</span></a>
+    <a class="nav-item danger" href="/admin/logout"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg><span>退出登录</span></a>
+  </div>
+</aside>
+<div class="main">
+  <header class="topbar">
+    <div class="crumb">InsiteCMS<b>{$title|default='后台'}</b></div>
+    <div class="tb-actions">
+      <!-- 「写文章」不给常驻位：发文章是一次性动作，不是需要随时盯着的高频跳转，
+           每个后台页面都摆个入口反而抢注意力。写文章在文章列表页
+           和概览页空状态里都有入口，够用了。 -->
+<!-- 「查看网站」原来是个裸外链图标，现在改成「访问首页」文字按钮。
+           图标从「方框+箭头」换成房子：外链箭头在带文字时会被读成
+           「在新标签打开」（那只是所有链接的默认行为，不是这个按钮的价值），
+           房子才直接说明「这是你站点的首页，前台长这样」。
+           target="_blank" 保留在 title 和新窗口图标之外——
+           之所以还在新窗口开，是因为后台开着编辑状态，
+           误关前台标签会丢掉未保存的编辑现场。 -->
+      <a class="tb-btn" href="/" target="_blank" rel="noopener" title="在新窗口打开前台首页">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 10 9-7 9 7v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22V12h6v10"/></svg>
+        访问首页
+      </a>
+      <!-- 「运行环境」在「访问首页」右侧，不进侧栏。
+           两个理由：
+           ① 它是排查工具而不是内容入口。侧栏全是「文章/产品/媒体」这类
+              要日常操作的东西，塞一个「只在你怀疑系统坏了时才打开」的面板进去，
+              天天看它就会习惯性忽略，真坏了反而不点。
+           ② 它必须在任何页面都够得着。「上传失败了」这个现象发生时，
+              用户正停在媒体库页，翻侧栏还得先想「这功能在哪」；
+              而它要回答的恰恰是「环境对不对」，属于全局问题，就该有全局入口。
+           视觉上与「访问首页」区分开：前者白底描边（一个普通跳转），
+           这里默认描边、hover 变主色（一个待检查的工具）。 -->
+      <a class="tb-btn" id="tbEnvBtn" href="/admin/env" title="查看服务器环境与依赖扩展">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="8" rx="2"/><rect x="2" y="13" width="20" height="8" rx="2"/><path d="M6 7h.01"/><path d="M6 17h.01"/></svg>
+        运行环境
+      </a>
+      <!--
+        管理员身份标识：保留头像 + 名字，去掉下拉菜单。
+        用户原话是「不要管理员的下拉菜单了」——要的是没有那份点开的菜单，
+        不是把「我是谁」也一并抹掉。身份信息在顶栏常驻是有用的：
+        后台同时开着前台标签、浏览器标签又不止一个时，
+        顶栏这个「当前登录的是谁」是唯一能一眼确认的地方。
+
+        刻意做成不可点的纯展示（.tb-who，不是按钮）：少一支箭头不够，
+        没有 hover 反馈才说明它不是入口。少了名字的图标按钮
+        会让用户以为点得进去、点了没反应，比纯文字更困惑。
+        真要去个人中心或退出，侧栏底部有那一条。
+      -->
+      <!--
+        管理员身份标识：保留头像 + 名字，去掉下拉菜单。
+        用户原话是「不要管理员的下拉菜单了」——要的是没有那份点开的菜单，
+        不是把「我是谁」也一并抹掉。身份信息在顶栏常驻是有用的：
+        后台同时开着前台标签、浏览器标签又不止一个时，
+        顶栏这个「当前登录的是谁」是唯一能一眼确认的地方。
+
+        刻意做成不可点的纯展示（.tb-who，不是按钮）：少一支箭头不够，
+        没有 hover 反馈才说明它不是入口。少了名字的图标按钮
+        会让用户以为点得进去、点了没反应，比纯文字更困惑。
+        真要去个人中心或退出，侧栏底部有那一条。
+
+        外层做成胶囊后，原来那条 tb-sep 分隔线撤掉了——
+        胶囊的浅色衬底本身就把「按钮组」和「身份」隔开了，再加一条线是双重强调。
+      -->
+      <div class="tb-who">
+        <span class="avatar">{if condition="session('admin_avatar')"}<img src="{:session('admin_avatar')}" alt="">{else/}<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>{/if}</span>
+        <span class="uname">{:session('admin_name') ?: '管理员'}</span>
+      </div>
+    </div>
+  </header>
+  <div class="content">{block name="content"}{/block}</div>
+</div>
+</div>
+<div id="toast"></div>
+<script>
+(function(){
+  /*
+    当前导航高亮。
+
+    【为什么概览要用 data-exact】
+    其余条目都是 /admin/xxx 形式，前缀匹配（indexOf === 0）刚好够用。
+    但概览的地址是 /admin 本身——前缀匹配会让它在任何后台页面都命中
+    （'/admin/article'.indexOf('/admin') === 0），走到哪都两个菜单同时高亮。
+    所以带 data-exact 的走全等比较，只在真正处于概览页时点亮。
+
+    另一个坑：/admin 也会被 /admin/article 之类命中之外的情况误伤
+    （/adminx），所以这里顺手把结尾也校一下。
+  */
+  var items = document.querySelectorAll('.side a.nav-item[href^="/admin"]');
+  var path = location.pathname.replace(/\/+$/,'') || '/';
+  items.forEach(function(a){
+    var href = (a.getAttribute('href') || '').replace(/\/+$/,'') || '/';
+    if (href === '/admin/logout') return;
+    var on;
+    if (a.hasAttribute('data-exact')) {
+      on = path === href;
+    } else {
+      // 前缀匹配要求下一位是 / 或正好相等，避免 /admin2 命中 /admin
+      on = path === href || path.indexOf(href + '/') === 0;
+    }
+    if (on) a.classList.add('on');
+  });
+
+  /*
+    子页面点亮父菜单。
+
+      /admin/category → 点亮「文章管理」（分类是文章的分组维度，
+                         归属文章管理，跟它挪到文章列表页是同一个理由）
+      /admin/env      → 点亮顶部「运行环境」按钮（不在侧栏里，
+                         侧栏无对应项可点亮，只能靠按钮自身激活态）
+
+    /admin/profile 不在这里做映射：个人中心已回到侧栏底部，
+    上面那段 querySelectorAll('.side a.nav-item[href^="/admin"]')
+    会自动给它加 .on 高亮，不需要额外一行。
+
+    这里写死路径前缀，不靠 data 属性：这两处都是写死的，
+    加属性反而绕。将来还有页面要从侧栏挪走，在这里加一行即可。
+  */
+  if (path.indexOf('/admin/category') === 0) {
+    var artLink = document.querySelector('.side a.nav-item[href="/admin/article"]');
+    if (artLink) artLink.classList.add('on');
+  }
+  // /admin/env → 点亮顶部「运行环境」按钮。它不在侧栏里，
+  // 所以侧栏没有对应项可以点亮，只能靠按钮自身的激活态。
+  if (path.indexOf('/admin/env') === 0) {
+    var envBtn = document.getElementById('tbEnvBtn');
+    if (envBtn) envBtn.classList.add('is-active');
+  }
+  /*
+    管理员下拉的整段脚本已删除（菜单本身去掉了，但顶栏的身份标识
+    .tb-who 留着——它是纯静态文字，不需要任何脚本）。
+
+    原来这里有开合 / 点外部关闭 / ESC 关闭三段逻辑，全部依赖
+    tbUser、tbUserBtn 两个元素。元素删了代码留着，脚本就会在 document 上
+    挂三个永远不触发的监听器；更糟的是 userBtn 为 null 时整块被 if 跳过，
+    语法稍有闪失整段 JS 静默失效、页面看着正常却一个菜单项都不高亮。
+    这种「表现正常、只是不亮」的故障最难查，所以一并删干净。
+
+    账号动作（个人中心 / 退出登录）在侧栏底部，窄屏时由
+    .side-foot 的 position:fixed 移到顶栏右侧，不需要顶栏再兜一份入口。
+  */
+
+  // 轻提示
+  var el = document.getElementById('toast'), timer = null;
+  window.toast = function(msg, type){
+    el.textContent = msg;
+    el.className = 'show ' + (type || '');
+    clearTimeout(timer);
+    timer = setTimeout(function(){ el.className = ''; }, 2600);
+  };
+  // 请求错误统一提示
+  window.fetch = (function(orig){
+    return function(){
+      return orig.apply(this, arguments).then(function(res){
+        if (!res.ok && res.status >= 500) {
+          toast('服务器错误（' + res.status + '），请稍后重试', 'err');
+        }
+        return res;
+      });
+    };
+  })(window.fetch);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 180" width="480" height="360" role="img" aria-label="软件平台演示占位图">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1b3a5c"/>
+      <stop offset="1" stop-color="#3d6f9e"/>
+    </linearGradient>
+  </defs>
+  <rect width="240" height="180" fill="url(#g)"/>
+  <!-- 斜向纹理，避免大面积纯色显得平 -->
+  <g stroke="#fff" stroke-opacity=".06" stroke-width="8">
+    <path d="M-40 180L120 -20M20 200L180 0M80 200L240 0"/>
+  </g>
+  <g fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="3"><rect x="46" y="66" width="148" height="62" rx="8"/><path d="M46 148h148"/><path d="M64 86h44M64 100h30" stroke-opacity=".35"/><rect x="140" y="82" width="16" height="12" rx="2"/><rect x="164" y="82" width="16" height="12" rx="2"/><path d="M70 128h20M102 128h20" stroke-opacity=".45"/></g>
+  <text x="120" y="164" text-anchor="middle" fill="#fff" fill-opacity=".72"
+        font-family="-apple-system,PingFang SC,Microsoft YaHei,sans-serif" font-size="11">演示占位图 · 软件平台</text>
+</svg>

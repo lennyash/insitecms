@@ -1,0 +1,61 @@
+{extend name="layout"}
+{block name="content"}
+<div class="pg-head">
+  <div>
+    <h2 class="pg">页面管理</h2>
+    <div class="sub">关于我们、联系方式等固定页面，保存后立即对前台生效</div>
+  </div>
+  <a class="btn" href="/admin/page/create">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+    新建页面
+  </a>
+</div>
+
+<div class="card">
+  <div class="hint" style="margin:0 0 16px">
+    常见约定：<code>about</code> = 关于我们，<code>contact</code> = 联系我们。
+    企业主题的导航会自动识别这两个别名，页面不存在时导航项自动隐藏。
+  </div>
+
+  {notempty name="list"}
+  <div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th style="min-width:200px">标题</th><th>URL 别名</th><th>排序</th><th style="width:210px">操作</th></tr>
+    </thead>
+    <tbody>
+      {volist name="list" id="p"}
+      <tr>
+        <td><a class="cell-title" href="/admin/page/edit/{$p.id}">{$p.title}</a></td>
+        <td class="muted">/page/{$p.slug}</td>
+        <td class="muted">{$p.sort}</td>
+        <td>
+          <div class="btn-row" style="flex-wrap:nowrap">
+            <a class="btn ghost sm" href="/page/{$p.slug}" target="_blank" rel="noopener" title="查看前台页面">查看 ↗</a>
+            <button class="btn ghost sm" onclick="del({$p.id},'{$p.title}')">删除</button>
+          </div>
+        </td>
+      </tr>
+      {/volist}
+    </tbody>
+  </table>
+  </div>
+  {else /}
+  <div class="empty">
+    <svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>
+    <p>还没有页面，先建一个「关于我们」吧</p>
+    <a class="btn" href="/admin/page/create">新建页面</a>
+  </div>
+  {/notempty}
+</div>
+
+<script>
+function del(id, title){
+  if(!confirm('确定删除页面「'+title+'」？删除后前台链接立即失效，不可恢复。'))return;
+  fetch('/admin/page/delete/'+id,{method:'POST'}).then(r=>r.json()).then(d=>{
+    if(d.code===0){ toast('已删除','ok'); setTimeout(function(){location.reload();},600); }
+    else toast(d.msg,'err');
+  }).catch(()=>toast('请求失败，请刷新页面重试','err'));
+}
+</script>
+{/block}

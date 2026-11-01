@@ -1,0 +1,249 @@
+{extend name="layout"}
+{block name="content"}
+<style>
+/* ============ 概览页专用样式 ============
+   全部限定在 .dash 前缀下，避免和 layout 里已有类名冲突
+   （layout 已经定义了 .card/.pg/.hint 等通用类）。 */
+/* 统计卡：卡片数固定 4 张，所以显式给 4/2 列，不用 auto-fit。
+   auto-fit 的 minmax 在中等宽度会算出 3 列，4 张卡就变成 3+1，
+   第四张孤零零掉到第二行，比换行本身更难看。
+   （产品模块关掉时只剩 3 张，repeat(4,1fr) 会在末行留空格，
+   那也比 3+1 断行整齐。） */
+.dash-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:22px}
+@media(max-width:1100px){.dash-stats{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:520px){.dash-stats{grid-template-columns:1fr}}
+.dash-stat{background:#fff;border:1px solid rgba(223,226,230,.6);border-radius:10px;padding:18px 20px;box-shadow:var(--shadow);display:block;transition:border-color .15s,transform .05s}
+.dash-stat:hover{border-color:var(--acc)}
+.dash-stat:active{transform:translateY(1px)}
+.dash-stat .ds-label{font-size:12.5px;color:var(--ink3);letter-spacing:.04em;display:flex;align-items:center;gap:6px}
+.dash-stat .ds-label svg{width:14px;height:14px;stroke:var(--ink3);flex:none}
+.dash-stat .ds-num{font-size:27px;font-weight:650;letter-spacing:-.02em;line-height:1.25;margin-top:6px;font-variant-numeric:tabular-nums}
+.dash-stat .ds-sub{font-size:12px;color:var(--ink3);margin-top:2px}
+.dash-stat .ds-sub b{color:var(--acc);font-weight:600}
+
+.dash-2col{display:grid;grid-template-columns:1fr 320px;gap:22px;align-items:start}
+@media(max-width:1024px){.dash-2col{grid-template-columns:1fr}}
+
+/* 一周发布条形图：纯 div 高度百分比，不用 canvas 和图表库 */
+.dash-trend{display:flex;align-items:flex-end;gap:8px;height:130px;padding-top:8px}
+.dash-trend .dt-col{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;gap:6px}
+.dash-trend .dt-bar{width:100%;max-width:38px;background:var(--acc-soft);border-radius:4px 4px 0 0;min-height:3px;transition:background .15s;position:relative}
+.dash-trend .dt-col:hover .dt-bar{background:var(--acc)}
+/* 全 0 的那天也要看得见柱子，否则像渲染失败 */
+.dash-trend .dt-bar.zero{background:var(--line-soft)}
+.dash-trend .dt-n{font-size:11.5px;color:var(--ink3);font-variant-numeric:tabular-nums}
+.dash-trend .dt-d{font-size:11px;color:var(--ink3)}
+.dash-trend-legend{font-size:12px;color:var(--ink3);margin-top:10px;text-align:center}
+
+/* 待办列表 */
+.dash-todo li{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 0;border-bottom:1px solid var(--line-soft);font-size:13.5px}
+.dash-todo li:last-child{border-bottom:0}
+.dash-todo .dt-n{font-weight:600;font-variant-numeric:tabular-nums;color:var(--ink3)}
+.dash-todo .dt-n.has{color:var(--red)}
+.dash-todo .dt-label{color:var(--ink2)}
+.dash-todo .dt-label small{display:block;font-size:11.5px;color:var(--ink3);line-height:1.5;margin-top:1px}
+.dash-todo .empty-ok{font-size:13px;color:var(--ink3);padding:6px 0}
+
+/* 健康检查 */
+.dash-health li{list-style:none;display:flex;align-items:flex-start;gap:10px;padding:10px 0;border-bottom:1px solid var(--line-soft);font-size:13.5px}
+.dash-health li:last-child{border-bottom:0}
+.dash-health .dot{width:7px;height:7px;border-radius:50%;flex:none;margin-top:7px;background:var(--acc)}
+.dash-health .dot.warn{background:#d99a26}
+.dash-health .dot.bad{background:var(--red)}
+.dash-health .dh-name{color:var(--ink2);flex:none;width:76px}
+.dash-health .dh-detail{color:var(--ink3);font-size:12.5px;line-height:1.55;min-width:0;word-break:break-all}
+.dash-health a{color:var(--acc)}
+
+/* 最近更新 */
+.dash-recent td .dr-type{display:inline-block;font-size:11px;color:var(--ink3);border:1px solid var(--line);border-radius:4px;padding:0 5px;margin-right:7px;vertical-align:1px}
+.dash-recent .dr-title.draft{color:var(--ink3)}
+
+/* 页脚驱动行：系统署名，弱化处理不抢内容区注意力 */
+.dash-foot{text-align:center;padding:28px 0 8px;font-size:12.5px;color:var(--ink3)}
+.dash-foot a{color:var(--acc);font-weight:600}
+.dash-foot a:hover{text-decoration:underline}
+</style>
+
+<div class="pg-head">
+  <div>
+    <h2 class="pg">概览</h2>
+    <div class="sub">站点内容与运行状态一览</div>
+  </div>
+  <!-- 「写文章」「查看网站」不放这里：它们已经上移到顶部栏常驻，
+       在概览页再放一份是重复入口。 -->
+</div>
+
+<!-- ============ 统计卡 ============ -->
+<!-- summary 取数失败会降级成空数组，同理不能直接取嵌套 key -->
+{if condition="!empty($summary)"}
+<div class="dash-stats">
+  <a class="dash-stat" href="/admin/article">
+    <div class="ds-label"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>文章</div>
+    <div class="ds-num">{$summary.article.total}</div>
+    <div class="ds-sub">已发布 <b>{$summary.article.live}</b> 篇</div>
+  </a>
+
+  {notempty name="summary.product"}
+  <a class="dash-stat" href="/admin/product">
+    <div class="ds-label"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.59 13.41 13.42 20.6a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><path d="M7 7h.01"/></svg>产品</div>
+    <div class="ds-num">{$summary.product.total}</div>
+    <div class="ds-sub">已发布 <b>{$summary.product.live}</b> 款</div>
+  </a>
+  {/notempty}
+
+  <a class="dash-stat" href="/admin/page">
+    <div class="ds-label"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 3h16a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M8 7h8M8 11h8M8 15h5"/></svg>页面</div>
+    <div class="ds-num">{$summary.page.total}</div>
+    <div class="ds-sub">保存即生效</div>
+  </a>
+
+  <a class="dash-stat" href="/admin/media">
+    <div class="ds-label"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>媒体</div>
+    <div class="ds-num">{$summary.media.total}</div>
+    <div class="ds-sub">占用 <b>{$dash_size|default='0 B'}</b></div>
+  </a>
+</div>
+{else /}
+<div class="card"><div class="empty" style="padding:26px 20px"><p>统计数据暂时不可用，下面仍可正常操作</p></div></div>
+{/if}
+
+<div class="dash-2col">
+  <div>
+    <!-- ============ 最近更新 ============ -->
+    <div class="card">
+      <div class="card-title">最近更新</div>
+      {notempty name="recent"}
+      <div class="table-wrap">
+      <table class="dash-recent">
+        <thead><tr><th>标题</th><th style="width:96px">状态</th><th style="width:78px">浏览</th><th style="width:132px">更新时间</th></tr></thead>
+        <tbody>
+          {volist name="recent" id="r"}
+          <tr>
+            <td>
+              <span class="dr-type">{$r.label}</span>
+              {if condition="$r.link"}
+              <a class="cell-title" href="{$r.link}" target="_blank">{$r.title}</a>
+              {else /}
+              <span class="cell-title dr-title draft">{$r.title}</span>
+              {/if}
+            </td>
+            <td><span class="tag {$r.badgeClass}">{$r.badge}</span></td>
+            <td class="muted">{notempty name="r.views"}{$r.views}{else /}—{/notempty}</td>
+            <td class="muted">{$r.time|date='m-d H:i'}</td>
+          </tr>
+          {/volist}
+        </tbody>
+      </table>
+      </div>
+      {else /}
+      <div class="empty" style="padding:26px 20px">
+        <p>还没有内容。从「写文章」开始，或导入演示数据看看效果</p>
+        <a class="btn" href="/admin/article/create">写第一篇</a>
+      </div>
+      {/notempty}
+    </div>
+
+    <!-- ============ 一周发布趋势 ============ -->
+    {notempty name="trend"}
+    <div class="card">
+      <div class="card-title">近 7 天发布</div>
+      <div class="dash-trend" id="trend">
+        {volist name="trend" id="t"}
+        <div class="dt-col" title="{$t.date}：{$t.count} 篇">
+          <div class="dt-n">{$t.count}</div>
+          <!-- 柱子高度不在这里给：比例取决于本周最高值，模板里拿不到，
+               统一由页尾脚本按实际数据算（服务端算要多传一个字段，
+               而这个值只服务于一次前端布局计算，不值得进数据结构） -->
+          <div class="dt-bar{if condition="$t.count == 0"} zero{/if}"></div>
+          <div class="dt-d">{$t.label}</div>
+        </div>
+        {/volist}
+      </div>
+      <div class="dash-trend-legend" id="trendLegend">近 7 天每天的对外可见内容数（按发布时间，不按录入时间）</div>
+      {/notempty}
+    </div>
+  </div>
+
+  <aside>
+    <!-- ============ 待办 ============ -->
+    <div class="card">
+      <div class="card-title">待办</div>
+      <!-- 控制器里 todo 取数失败会降级成空数组，此时不渲染这块：
+           空数组上取嵌套 key 会抛 Undefined array key 把整页带崩，
+           而 default 过滤器在 key 缺失时也取不到值，救不了。
+           注意：HTML 注释内部的花括号表达式仍会被模板引擎编译，
+           所以注释里绝不能出现模板变量（同理不能写星号斜杠注释，
+           那会被原样输出到页面上）。 -->
+      {if condition="!empty($todo)"}
+      <ul class="dash-todo">
+        <li>
+          <span class="dt-label">草稿<small>写了但还没对外发布</small></span>
+          <span class="dt-n{if condition="$todo.draft_article > 0"} has{/if}">{$todo.draft_article}</span>
+        </li>
+        {notempty name="summary.product"}
+        <li>
+          <span class="dt-label">产品草稿<small>待发布的产品</small></span>
+          <span class="dt-n{if condition="$todo.draft_product > 0"} has{/if}">{$todo.draft_product}</span>
+        </li>
+        {/notempty}
+        <li>
+          <span class="dt-label">定时未上线<small>状态是「已发布」但时间还没到</small></span>
+          <span class="dt-n{if condition="$todo.sched_article > 0"} has{/if}">{$todo.sched_article}</span>
+        </li>
+      </ul>
+      {else /}
+      <div class="empty-ok">待办数据暂时不可用</div>
+      {/if}
+    </div>
+
+    <!-- ============ 运行状态 ============ -->
+    {notempty name="health"}
+    <div class="card">
+      <div class="card-title">运行状态</div>
+      <ul class="dash-health">
+        {volist name="health" id="h"}
+        <li>
+          <span class="dot{if condition="!$h.ok"} warn{/if}"></span>
+          <span class="dh-name">{$h.name}</span>
+          <span class="dh-detail">
+            {if condition="$h.link"}<a href="{$h.link}">{$h.detail}</a>{else /}{$h.detail}{/if}
+          </span>
+        </li>
+        {/volist}
+      </ul>
+    </div>
+    {/notempty}
+  </aside>
+</div>
+
+<div class="dash-foot">由 <a href="https://gitee.com/lennyash/insitecms" target="_blank" rel="noopener">InsiteCMS</a> 强力驱动，版本 {:VERSION}</div>
+
+<script>
+/*
+  趋势条形图的高度比例。
+  模板里不能直接算 max（每天数不一样，max 在 volist 外拿不到），
+  也没必要让服务端算——7 个数字的 max 在前端一行就够。
+  高度按「相对最高值」给，所以只有 1 篇的那天也是满格，
+  视觉上不会因为绝对值小而看不出差别。
+*/
+(function(){
+  var cols = [].slice.call(document.querySelectorAll('#trend .dt-col'));
+  if (!cols.length) return;
+  var max = 0;
+  cols.forEach(function(c){
+    var n = parseInt(c.querySelector('.dt-n').textContent, 10) || 0;
+    if (n > max) max = n;
+  });
+  cols.forEach(function(c){
+    var n = parseInt(c.querySelector('.dt-n').textContent, 10) || 0;
+    var bar = c.querySelector('.dt-bar');
+    // 全 0 时给 3% 底高，否则空柱子完全看不见，像渲染失败
+    bar.style.height = (max > 0 ? Math.round(n / max * 100) : 0) + '%';
+    if (max === 0 || n === 0) bar.classList.add('zero');
+  });
+  var legend = document.getElementById('trendLegend');
+  if (legend && max === 0) legend.textContent = '近 7 天没有对外发布的内容';
+})();
+</script>
+
+{/block}

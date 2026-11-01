@@ -1,0 +1,27 @@
+# 上传目录：禁止执行任何可执行后缀。
+#
+# 为什么必须有这个文件：
+#   public/storage/ 就在 Web 根下，按定义只该放图片。一旦上传校验被绕过，
+#   或主机上有别的写入途径，一个 .php 落在这里就等于把服务器交出去。
+#   MediaService 已经做了三层校验，这里是 Apache 侧再兜一层——
+#   两层同时失效才算出事。
+#
+# 为什么只用 FileInfo 组的指令（RemoveHandler / RewriteEngine / RewriteRule）：
+#   站点能跑起来，说明 public/.htaccess 的 RewriteEngine 已生效，
+#   即主机允许 FileInfo，这里的指令必然可用。
+#   刻意不用 php_flag engine off（只对 mod_php 有效，php-fpm 主机上直接 500），
+#   也不用 Options -Indexes（需要 AllowOverride Options，不满足时整个目录 500）。
+#
+# nginx 用户见 docs/部署指南.md「上传目录禁执行」一节，等价写法在那里。
+
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  # 命中可执行后缀直接 403：连「当静态文件把源码吐出去」都不给
+  RewriteRule \.(php[0-9]?|phar|phtml|pht|inc|hphp|cgi|pl|py|sh|shtml)$ - [F,L]
+</IfModule>
+
+<IfModule mod_mime.c>
+  # 再摘掉 PHP 处理器兜底：即使上面没生效，.php 也只会当纯文本吐出来而不是执行
+  RemoveHandler .php .php3 .php4 .php5 .php7 .php8 .phar .phtml .pht .inc .hphp
+  RemoveType .php .php3 .php4 .php5 .php7 .php8 .phar .phtml .pht .inc .hphp
+</IfModule>

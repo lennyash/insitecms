@@ -1,0 +1,90 @@
+{extend name="layout"}
+{block name="jsonld"}
+{php}
+  // $ldSite 在 layout 头部统一定义（后台 site_url 优先，未设置时探测域名），此处直接复用
+  $ldJson = json_encode([
+    '@context'         => 'https://schema.org',
+    '@type'            => 'NewsArticle',
+    'headline'         => (string)($article->title ?? ''),
+    'description'      => (string)($article->summary ?? ''),
+    'datePublished'    => (string)($article->published_at ?? ''),
+    'dateModified'     => (string)($article->updated_at ?? ''),
+    'inLanguage'       => 'zh-CN',
+    'url'              => $ldSite . '/article/' . (string)($article->slug ?? ''),
+  ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+{/php}
+<script type="application/ld+json">{$ldJson|raw}</script>
+{/block}
+{block name="content"}
+
+<div class="pg-banner">
+  <div class="wrap">
+    <h1>{$article.category.name|default='新闻动态'}</h1>
+    <div class="pb-en">NEWS</div>
+  </div>
+</div>
+
+<div class="wrap">
+  <div class="crumb">
+    <a href="/">首页</a><i>/</i><a href="/article">新闻动态</a>
+    {notempty name="article.category"}<i>/</i><a href="/category/{$article.category.slug}">{$article.category.name}</a>{/notempty}
+    <i>/</i><span>{$article.title}</span>
+  </div>
+
+  <article class="article-box">
+    <h1>{$article.title}</h1>
+    <div class="ab-meta">
+      <span>{$article.published_at|date="Y-m-d"}</span>
+      <span>{$article.views} 次阅读</span>
+      {notempty name="readMin"}<span>约 {$readMin} 分钟读完</span>{/notempty}
+    </div>
+
+    {notempty name="article.cover"}
+    <img class="ab-cover" src="{$article.cover}" alt="{$article.title}">
+    {/notempty}
+
+    <div class="rich d-main">{$article.content|default=''|raw}</div>
+
+    {if condition="$prev or $next"}
+    <div class="d-nav">
+      {notempty name="prev"}<a href="/article/{$prev.slug}"><span>‹ 上一篇</span>{$prev.title}</a>{else /}<span></span>{/notempty}
+      {notempty name="next"}<a href="/article/{$next.slug}" style="text-align:right"><span>下一篇 ›</span>{$next.title}</a>{/notempty}
+    </div>
+    {/if}
+    {notempty name="tags"}
+    <div class="d-tags">
+      <span class="d-tags-lbl">标签</span>
+      {volist name="tags" id="t"}<span class="d-tag">{$t}</span>{/volist}
+    </div>
+    {/notempty}
+  </article>
+
+  {notempty name="related"}
+  <div class="pg-foot"></div>
+  <div class="blk-head left sm">
+    <div class="bh-tag">RELATED</div>
+    <h2>相关资讯</h2>
+  </div>
+  <div class="news-grid">
+    {volist name="related" id="r"}
+    <div class="news-card">
+      {notempty name="r.cover"}
+      <div class="news-img sm"><img src="{$r.cover}" alt="{$r.title}" loading="lazy"></div>
+      {else /}
+      <div class="news-img pi-{:$i % 6 + 1} sm"><span class="news-date"><b>{$r.published_at|date="d"}</b><span>{$r.published_at|date="m月"}</span></span>
+        <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.3"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+      </div>
+      {/notempty}
+      <div class="news-body">
+        {notempty name="r.category"}<div class="news-cat">{$r.category.name|default=''}</div>{/notempty}
+        <h3><a href="/article/{$r.slug}">{$r.title}</a></h3>
+        <p>{$r.summary}</p>
+      </div>
+    </div>
+    {/volist}
+  </div>
+  {/notempty}
+</div>
+<div class="pg-foot"></div>
+
+{/block}

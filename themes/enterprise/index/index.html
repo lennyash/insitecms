@@ -1,0 +1,143 @@
+{extend name="layout"}
+{block name="jsonld"}
+{php}
+  // $ldSite 在 layout 头部统一定义（后台 site_url 优先，未设置时探测域名），此处直接复用
+  $ldJson = json_encode([
+    '@context'    => 'https://schema.org',
+    '@type'       => 'WebSite',
+    'name'        => (string)($settings['site_name'] ?? ''),
+    'url'         => $ldSite . '/',
+    'description' => (string)($settings['seo_description'] ?? ''),
+    'inLanguage'  => 'zh-CN',
+  ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+{/php}
+<script type="application/ld+json">{$ldJson|raw}</script>
+{/block}
+{block name="content"}
+
+<!-- ============ Hero ============ -->
+<section class="hero">
+  <div class="wrap">
+    <div>
+      <span class="hero-tag"><i></i>{$settings.site_slogan|default='专业稳健的企业服务'}</span>
+      <h1>{$settings.seo_title|default=$settings.site_name|default='企业官网'}</h1>
+      <p class="sub">{$settings.seo_description|default='我们为企业客户提供稳定、可靠的产品与服务方案。'}</p>
+      <div class="hero-btns">
+        {if condition="$showProduct"}<a class="btn btn-pri" href="/product">了解产品方案<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>{/if}
+        {if condition="$hasContact"}<a class="btn btn-gho" href="/page/contact">咨询合作</a>{/if}
+      </div>
+    </div>
+    <div class="hero-visual" aria-hidden="true">
+      <div class="hm-wall">
+        <span class="cap">实力概览</span>
+        {if condition="$showProduct"}<div class="row"><b>{$productCount}</b><span>在售产品</span></div>{/if}
+        <div class="row"><b>{$articleCount}</b><span>资讯动态</span></div>
+        <div class="row"><b>{$catCount}</b><span>内容分类</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 核心产品 ============ -->
+{if condition="$showProduct"}
+<section class="blk">
+  <div class="wrap">
+    <div class="blk-head reveal">
+      <div class="bh-tag">PRODUCTS</div>
+      <h2>核心产品</h2>
+      <p>覆盖企业主要的采购与应用场景</p>
+    </div>
+    <div class="prod-grid">
+      {volist name="products" id="p" empty="<div class='empty'><p>还没有已发布的产品。登录后台进入「产品管理」即可新建，上传主图并发布后就会出现在这里。</p></div>"}
+      <a class="prod-card reveal" href="/product/{$p.slug}">
+        {notempty name="p.cover"}
+        <div class="prod-img"><img src="{$p.cover}" alt="{$p.name}" loading="lazy"></div>
+        {else /}
+        <div class="prod-img pi-{:$i % 6 + 1}">
+          <svg width="72" height="72" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 10h2M11 10h2M15 10h2M7 14h10"/></svg>
+        </div>
+        {/notempty}
+        <div class="prod-body">
+          {notempty name="p.cat"}<div class="prod-cat">{$p.cat}</div>{/notempty}
+          <h3>{$p.name}</h3>
+          <p>{$p.summary}</p>
+          {notempty name="p.model_no"}<span class="prod-no">型号 {$p.model_no}</span>{/notempty}
+          <span class="prod-more">了解详情<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+        </div>
+      </a>
+      {/volist}
+    </div>
+    {notempty name="products"}
+    <div class="news-more">
+      <span class="nm-l">共 {$productCount} 个产品</span>
+      <a class="btn btn-gho btn-sm" href="/product">查看全部产品<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+    </div>
+    {/notempty}
+  </div>
+</section>
+{/if}
+
+<!-- ============ 核心优势（品牌主张位，静态文案，可直接改本模板） ============ -->
+<section class="blk alt">
+  <div class="wrap">
+    <div class="blk-head reveal">
+      <div class="bh-tag">WHY US</div>
+      <h2>为什么选择我们</h2>
+      <p>把交付的不只是产品，更是可持续的服务能力</p>
+    </div>
+    <div class="feat-grid">
+      <div class="feat reveal"><span class="fi"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l8 4v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6l8-4z"/><path d="M9 12l2 2 4-4"/></svg></span><h4>品质可靠</h4><p>核心部件严格选型，全流程质量管控与出厂检验。</p></div>
+      <div class="feat reveal"><span class="fi"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg></span><h4>快速交付</h4><p>标准化产品 + 模块化实施，缩短从选型到上线的时间。</p></div>
+      <div class="feat reveal"><span class="fi"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg></span><h4>专业团队</h4><p>售前咨询与实施交付由专职团队负责，不外包甩单。</p></div>
+      <div class="feat reveal"><span class="fi"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M12 8v4M12 16h.01"/></svg></span><h4>全程护航</h4><p>验收后持续提供技术支持与版本升级服务。</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 新闻动态 ============ -->
+<section class="blk">
+  <div class="wrap">
+    <div class="blk-head reveal">
+      <div class="bh-tag">NEWS</div>
+      <h2>新闻动态</h2>
+      <p>了解我们的最新进展与行业洞察</p>
+    </div>
+    <div class="news-grid">
+      {volist name="latest" id="a" empty="<div class='empty'><p>还没有发布任何资讯。</p></div>"}
+      <div class="news-card reveal">
+        {notempty name="a.cover"}
+        <div class="news-img"><img src="{$a.cover}" alt="{$a.title}" loading="lazy"></div>
+        {else /}
+        <div class="news-img pi-{:$i % 6 + 1}"><span class="news-date"><b>{$a.published_at|date="d"}</b><span>{$a.published_at|date="m月"}</span></span>
+          <svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.3"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+        </div>
+        {/notempty}
+        <div class="news-body">
+          {notempty name="a.category"}<div class="news-cat">{$a.category.name|default=''}</div>{/notempty}
+          <h3><a href="/article/{$a.slug}">{$a.title}</a></h3>
+          <p>{$a.summary}</p>
+        </div>
+      </div>
+      {/volist}
+    </div>
+    <div class="news-more">
+      <span class="nm-l">持续更新</span>
+      <a class="btn btn-gho btn-sm" href="/article">查看全部资讯<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+    </div>
+  </div>
+</section>
+
+<!-- ============ CTA ============ -->
+{if condition="$hasContact"}
+<div class="cta">
+  <div class="wrap">
+    <div>
+      <h2>准备好了就开始合作</h2>
+      <p>留下您的需求，我们会尽快与您取得联系</p>
+    </div>
+    <a class="btn btn-whi" href="/page/contact">立即咨询<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+  </div>
+</div>
+{/if}
+
+{/block}

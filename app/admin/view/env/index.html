@@ -1,0 +1,188 @@
+{extend name="layout"}
+{block name="content"}
+<div class="pg-head">
+  <div>
+    <h2 class="pg">运行环境</h2>
+    <div class="sub">系统依赖与服务器状态。<b>报障时把这一页截图发给技术支持</b>，比描述「传不了图」有用得多</div>
+  </div>
+  <button class="btn ghost" onclick="location.reload()">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 2v6h-6"/><path d="M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M3 22v-6h6"/><path d="M21 12a9 9 0 0 1-15 6.7L3 16"/></svg>
+    重新检测
+  </button>
+</div>
+
+<style>
+   独立页之后，这块可以从容地按「表格网格」排布，不必迁就概览页的窄栏。
+   用网格而非点列表还有一个实际理由：客户截图发出去时，
+   「PHP 8.3.6 / MySQL 10.11 / 8 个扩展」这种成行的信息比圆点列表好读，
+   而这个页面存在的意义恰恰是让人截图给技术支持看。 */
+.srv-banner{display:flex;align-items:center;gap:10px;padding:11px 14px;border-radius:8px;margin-bottom:16px;font-size:13.5px}
+.srv-banner.ok{background:var(--acc-soft);color:var(--acc)}
+.srv-banner.bad{background:var(--red-soft);color:var(--red)}
+.srv-banner svg{width:17px;height:17px;stroke:currentColor;flex:none}
+.srv-banner b{font-weight:600}
+.srv-banner .hint{margin:0 0 0 auto;font-size:12.5px;opacity:.8}
+
+/* 摘要网格：靠 card 边界收边，内部用 1px 缝隙 + 灰底做网格线。
+   原来自己也带 border+margin-bottom，是嵌在概览 card 里时写的；
+   现在自己就是 card，这层框会形成「框中框」，看着多一层。 */
+.srv-sum{display:grid;grid-template-columns:repeat(auto-fit,minmax(168px,1fr));gap:1px;
+  background:var(--line-soft);border-radius:7px;overflow:hidden}
+.srv-cell{background:#fff;padding:11px 14px}
+.srv-cell .k{font-size:11.5px;color:var(--ink3);margin-bottom:3px}
+.srv-cell .v{font-size:13.5px;color:var(--ink);font-weight:500;word-break:break-all;line-height:1.45}
+.srv-cell .v.mono{font-variant-numeric:tabular-nums}
+
+.srv-row{display:flex;align-items:center;gap:9px;padding:7px 0;border-bottom:1px solid var(--line-soft);font-size:13px}
+/* 分组小标题：级别信息由它承载，标签只说状态，两个维度不混在一处 */
+.srv-group{display:flex;align-items:baseline;gap:8px;margin:4px 0 8px;font-size:12.5px;
+  color:var(--ink2);font-weight:600}
+.srv-group:first-of-type{margin-top:0}
+.srv-group:not(:first-of-type){margin-top:18px;padding-top:16px;border-top:1px solid var(--line-soft)}
+.srv-group span{font-weight:400;color:var(--ink3);font-size:12px}
+.srv-row:last-child{border-bottom:0}
+/* 每组各包一层：组内最后一行的下边框要去掉，
+   否则它会紧贴下一组标题的上边框，两条线叠在一起显得像分割了两次 */
+.ext-list .srv-row:last-child{border-bottom:0}
+
+/* 限额 + 目录权限并排。auto-fit + minmax 而不是固定 1fr 1fr：
+   窗口很宽时两块不必各占一半，跟着内容走会更好看；
+   窄到 minmax 以下自动折行成上下两块，单栏时不会把内容压扁。 */
+.srv-pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:22px;align-items:start}
+.srv-pair .card{margin-bottom:0}
+.srv-row .pill{flex:none;min-width:46px;width:auto;padding:2px 9px;text-align:center;font-size:11px;border-radius:10px;font-weight:500;white-space:nowrap}
+.srv-row .pill.yes{background:var(--acc-soft);color:var(--acc)}
+.srv-row .pill.no{background:var(--red-soft);color:var(--red)}
+.srv-row .pill.opt{background:#f1f3f4;color:var(--ink3)}
+.srv-row .nm{width:86px;flex:none;color:var(--ink2);font-weight:500}
+.srv-row .nt{flex:1;color:var(--ink3);font-size:12.5px;min-width:0}
+.srv-row .vl{color:var(--ink3);font-size:12.5px;font-variant-numeric:tabular-nums;flex:none}
+/* 窄屏说明文字换行到下一行：固定 86px 的名称列加上说明，
+   在 400px 以下会把说明压成两三行，扫起来很难受。
+   这里让整行改纵向排布，标签和值各占一行，最长的一条也不换行。 */
+@media(max-width:560px){
+  .srv-row{flex-wrap:wrap;gap:6px}
+  .srv-row .nm{width:auto}
+  .srv-row .nt{flex-basis:100%;order:3}
+  .srv-row .vl{margin-left:auto}
+}
+</style>
+
+{notempty name="server"}
+  {if condition="$server.ok"}
+  <div class="srv-banner ok">
+    <svg viewBox="0 0 24 24" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><path d="m9 11 3 3L22 4"/></svg>
+    <span><b>环境正常</b>，系统依赖与目录权限均可用</span>
+  </div>
+  {else /}
+  <div class="srv-banner bad">
+    <svg viewBox="0 0 24 24" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4"/><path d="M12 17h.01"/><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/></svg>
+    <span><b>有必需项未就绪</b>，下方标红的是会影响功能的项</span>
+    <span class="hint">若只是个别建议项未装，不影响正常使用</span>
+  </div>
+  {/if}
+
+  <div class="card">
+    <div class="card-title">环境概览</div>
+    <div class="srv-sum">
+      <div class="srv-cell"><div class="k">PHP 版本</div><div class="v mono">{$server.php}</div></div>
+      <div class="srv-cell"><div class="k">数据库</div><div class="v">{$server.db}</div></div>
+      <div class="srv-cell"><div class="k">数据库版本</div><div class="v mono">{$server.dbver}</div></div>
+      <div class="srv-cell"><div class="k">数据库大小</div><div class="v mono">{$server.dbsize}</div></div>
+      <div class="srv-cell"><div class="k">数据库时间</div><div class="v mono">{$server.dbtime}</div></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">PHP 扩展</div>
+    <!--
+      扩展分成「必需 / 建议」两组，而不是把级别塞进状态标签。
+
+      【为什么不能用标签表达级别】
+      之前 curl/gd/opcache（建议项、已装好）显示的是灰色「建议」标签，
+      而 opcache（建议项、未装）显示灰色「未装」——
+      同一个标签位置混着「级别」和「状态」两个维度，
+      结果一个装好的扩展顶着「建议」二字，看起来像在说它有问题。
+      客户第一反应必然是「我都开了怎么还提示」——这属于界面在撒谎。
+
+      现在：级别由小标题承载，标签只说状态。已装的建议项与必需的
+      一样显示绿色「可用」——它们确实可用，这才是事实。
+
+      注意：本注释里绝不能出现模板花括号表达式，
+      它们照样会被编译（这个坑本项目已经踩过三次了）。
+
+      两组数据由 serverInfo() 在 PHP 里分好（extensions.required /
+      extensions.optional），不在模板里按 level 筛——嵌在 volist 内部的
+      condition 一旦带单引号就不会被编译，会原样输出成 `if(condition=...)`
+      直接抛 ParseError，整页 500。这坑也踩过一次。
+    -->
+
+    <div class="srv-group">必需扩展<span>缺失会导致功能异常，例如传图失败、页面报错</span></div>
+    <div class="ext-list">
+      {volist name="server.extensions.required" id="e"}
+      <div class="srv-row">
+        <span class="pill {if condition="$e.ok"}yes{else /}no{/if}">{if condition="$e.ok"}可用{else /}缺失{/if}</span>
+        <span class="nm">{$e.name}</span>
+        <span class="nt">{$e.note}</span>
+      </div>
+      {/volist}
+    </div>
+
+    <div class="srv-group">建议扩展<span>已装则更快更好用，缺失也不影响正常使用</span></div>
+    <div class="ext-list">
+      {volist name="server.extensions.optional" id="e"}
+      <div class="srv-row">
+        <span class="pill {if condition="$e.ok"}yes{else /}opt{/if}">{if condition="$e.ok"}可用{else /}未装{/if}</span>
+        <span class="nm">{$e.name}</span>
+        <span class="nt">{$e.note}</span>
+      </div>
+      {/volist}
+    </div>
+  </div>
+
+  <!--
+  限额与目录权限并排一行。
+  这两块每张只有 4~5 行，各自占满整宽时中间会空掉一大片
+  （标签名固定 86px，值被推到最右，中间什么都没有）。
+  而且它们回答的是同一个问题——「这个环境能不能正常跑」，
+  上下堆着反而要来回扫。grid 让它们共享一行，窄屏自动回落成上下两块。
+-->
+<div class="srv-pair">
+  <div class="card">
+    <div class="card-title">PHP 限额</div>
+    <div class="hint" style="margin:-6px 0 14px">上传需 ≥5MB；-1 表示不限制</div>
+    {volist name="server.limits" id="l"}
+    <div class="srv-row">
+      <span class="pill {if condition="$l.ok"}yes{else /}no{/if}">{if condition="$l.ok"}正常{else /}偏低{/if}</span>
+      <span class="nm">{$l.name}</span>
+      <span class="nt"></span>
+      <span class="vl">{$l.value}</span>
+    </div>
+    {/volist}
+  </div>
+
+  <div class="card">
+    <div class="card-title">目录权限</div>
+    <div class="hint" style="margin:-6px 0 14px">不可写会导致上传失败</div>
+    {volist name="server.paths" id="p"}
+    <div class="srv-row">
+      <span class="pill {if condition="$p.ok"}yes{else /}no{/if}">{if condition="$p.ok"}正常{else /}异常{/if}</span>
+      <span class="nm">{$p.name}</span>
+      <!-- 目录这一行原先把值放在 .nt（说明列），而限额卡放在 .vl（取值列），
+           两张卡并排后同一位置的文字一左一右、看着不成一条线。
+           这里统一走 .vl，两卡的值都右对齐，扫起来才对得上。 -->
+      <span class="nt"></span>
+      <span class="vl">{$p.value}</span>
+    </div>
+    {/volist}
+  </div>
+</div>
+</div>
+{else /}
+<!-- 取数降级：Env 控制器里 serverInfo() 抛错时降级成空数组，
+     走到这里。不能整页报错——这个页面的存在意义就是排查故障，
+     它自己先挂了等于客户连错误信息都拿不到 -->
+<div class="card"><div class="empty" style="padding:30px 20px"><p>环境信息暂时无法读取，请稍后重试</p></div></div>
+{/notempty}
+
+{/block}

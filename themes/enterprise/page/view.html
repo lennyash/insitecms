@@ -1,0 +1,50 @@
+{extend name="layout"}
+{block name="content"}
+
+<div class="pg-banner">
+  <div class="wrap">
+    <h1>{$page.title}</h1>
+    <div class="pb-en">{$page.slug|upper}</div>
+  </div>
+</div>
+
+<div class="wrap">
+  <div class="crumb">
+    <a href="/">首页</a><i>/</i><span>{$page.title}</span>
+  </div>
+
+  <section class="page-blk">
+    <div class="rich">{$page.content|default=''|raw}</div>
+
+    {php}
+      // 联系区块：settings 里填了地址/电话/邮箱才显示，
+      // 三个都没有就不输出这个区块（避免给出一个全空的联系卡片）
+      $ciAddress = trim((string)($settings['site_address'] ?? ''));
+      $ciPhone   = trim((string)($settings['site_phone'] ?? ''));
+      $ciEmail   = trim((string)($settings['site_email'] ?? ''));
+      $hasContactInfo = ($ciAddress !== '' || $ciPhone !== '' || $ciEmail !== '');
+    {/php}
+    {if condition="$hasContactInfo"}
+    <div class="page-contact">
+      <div class="contact-info">
+        {notempty name="ciAddress"}
+        <div class="ci-item"><span class="cic"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg></span><div><b>公司地址</b><span>{$ciAddress}</span></div></div>
+        {/notempty}
+        {notempty name="ciPhone"}
+        <div class="ci-item"><span class="cic"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></svg></span><div><b>服务热线</b><span>{$ciPhone}</span></div></div>
+        {/notempty}
+        {notempty name="ciEmail"}
+        <div class="ci-item"><span class="cic"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><path d="M22 6l-10 7L2 6"/></svg></span><div><b>商务邮箱</b><span>{$ciEmail}</span></div></div>
+        {/notempty}
+      </div>
+      <div class="map-ph">
+        <img class="mp-img" src="/static/demo/map-placeholder.svg" alt="{$ciAddress|default='公司位置'}">
+        <small>需要地图时，把本区块换成高德/百度地图的 iframe 嵌入代码即可</small>
+      </div>
+    </div>
+    {/if}
+  </section>
+</div>
+<div class="pg-foot"></div>
+
+{/block}

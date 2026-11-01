@@ -1,0 +1,55 @@
+{
+    "name": "insiteyouth/insitecms",
+    "description": "InsiteCMS - 轻量级可扩展内容管理系统，虚拟主机友好：上传、解压、导入即拥有完整官网。A lightweight extensible CMS by InsightYouth.",
+    "type": "project",
+    "keywords": [
+        "cms",
+        "thinkphp",
+        "thinkphp8",
+        "内容管理",
+        "企业建站"
+    ],
+    "homepage": "https://www.insightyouth.cn/",
+    "license": "MIT",
+    "authors": [
+        {
+            "name": "InsightYouth（有悟青年）",
+            "email": "hello@insightyouth.com",
+            "homepage": "https://www.insightyouth.cn/"
+        }
+    ],
+    "support": {
+        "issues": "https://gitee.com/lennyash/insitecms/issues",
+        "source": "https://gitee.com/lennyash/insitecms"
+    },
+    "require": {
+        "php": ">=8.0.0",
+        "topthink/framework": "^8.0",
+        "topthink/think-orm": "^3.0|^4.0",
+        "topthink/think-filesystem": "^2.0|^3.0",
+        "topthink/think-multi-app": "^1.1",
+        "topthink/think-view": "^2.0"
+    },
+    "require-dev": {
+        "topthink/think-dumper": "^1.0",
+        "topthink/think-trace": "^2.0"
+    },
+    "autoload": {
+        "psr-4": {
+            "app\\": "app",
+            "app\\service\\": "service"
+        },
+        "psr-0": {
+            "": "extend/"
+        }
+    },
+    "config": {
+        "preferred-install": "dist"
+    },
+    "scripts": {
+        "post-autoload-dump": [
+            "@php think service:discover",
+            "@php think vendor:publish"
+        ]
+    }
+}

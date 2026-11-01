@@ -1,0 +1,330 @@
+{extend name="layout"}
+{block name="content"}
+{php}if(!isset($now)) $now = date('Y-m-d H:i:s');{/php}
+{php}if(!isset($tagsJson)) $tagsJson = '[]'; if(!isset($allTags)) $allTags = '[]';{/php}
+<div class="pg-head">
+  <div>
+    <h2 class="pg">{if condition="$article"}编辑文章{else /}新建文章{/if}</h2>
+    <div class="sub">{if condition="$article"}ID: {$article.id}{else /}填写内容并选择发布状态{/if}</div>
+  </div>
+  <div class="btn-row">
+    {if condition="$article and $article.status eq 1 and $article.published_at gt $now"}
+    <span class="btn ghost" style="opacity:.45;cursor:not-allowed" title="定时发布中，到点后前台自动可见">查看页面 ↗</span>
+    {elseif condition="$article and $article.status eq 1"}
+    <a class="btn ghost" id="viewLink" href="/article/{$article.slug}" target="_blank" rel="noopener">查看页面 ↗</a>
+    {elseif condition="$article"}
+    <span class="btn ghost" style="opacity:.45;cursor:not-allowed" title="草稿状态前台不可见，发布后可查看">查看页面 ↗</span>
+    {else}
+    <span class="btn ghost" id="viewLink" style="opacity:.45;cursor:not-allowed" title="保存后即可查看">查看页面 ↗</span>
+    {/if}
+    <a class="btn ghost" href="/admin/article">‹ 返回列表</a>
+  </div>
+</div>
+
+<div class="edit-grid">
+  <div>
+    <div class="card">
+      <div class="card-title">基础信息</div>
+      <label>标题 <span class="req">*</span></label>
+      <input id="title" value="{$article.title|default=''}" placeholder="文章标题">
+      <label>英文标题（title_en）</label>
+      <input id="title_en" value="{$article.title_en|default=''}" placeholder="如：InsiteCMS v1.0 Is Here；留空则英文界面回退显示中文标题">
+      <div class="row">
+        <div>
+          <label>URL 别名（slug）<span class="req">*</span></label>
+          <input id="slug" value="{$article.slug|default=''}" placeholder="字母、数字、连字符" title="保存时自动转为小写：URL 别名不区分大小写">
+          <div class="hint">前台地址：<span id="slugPreview"></span></div>
+        </div>
+        <div>
+          <label>所属分类 <span class="req">*</span></label>
+          <select id="category_id">
+            {volist name="categories" id="c"}
+            <option value="{$c.id}" {if condition="$article and $article.category_id eq $c.id"}selected{/if}>{$c.name}</option>
+            {/volist}
+          </select>
+        </div>
+      </div>
+      <label>摘要</label>
+      <textarea id="summary" rows="2" placeholder="留空将自动截取正文前 120 字">{$article.summary|default=''}</textarea>
+      <label>英文摘要（summary_en）</label>
+      <textarea id="summary_en" rows="2" placeholder="英文列表页摘要；留空则英文界面回退中文">{$article.summary_en|default=''}</textarea>
+    </div>
+
+    <div class="card">
+      <div class="card-title">正文（中文）</div>
+      <div id="editor">{$article.content|default=''|raw}</div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">正文（英文）</div>
+      <div id="editor_en">{$article.content_en|default=''|raw}</div>
+      <div class="hint">英文版正文。留空时前台英文界面自动回退显示中文内容。</div>
+    </div>
+  </div>
+
+  <aside>
+    <div class="card">
+      <div class="card-title">发布</div>
+      <label>状态</label>
+      <select id="status">
+        <option value="1" {if condition="$article and $article.status eq 1"}selected{/if}>已发布</option>
+        <option value="0" {if condition="!$article or $article.status eq 0"}selected{/if}>草稿</option>
+      </select>
+      <label>发布时间</label>
+      {php}$pubLocal = (isset($article['published_at']) && $article['published_at'] !== '') ? $article['published_at'] : $now;{/php}
+      <input type="datetime-local" id="published_at" value="{php}echo date('Y-m-d\TH:i', strtotime($pubLocal));{/php}">
+      <div class="hint" id="pubHint"></div>
+      <label>置顶</label>
+      <select id="is_top">
+        <option value="0" {if condition="!$article or $article.is_top eq 0"}selected{/if}>否</option>
+        <option value="1" {if condition="$article and $article.is_top eq 1"}selected{/if}>是</option>
+      </select>
+      <div class="btn-row" style="margin-top:22px">
+        <button class="btn" id="save" style="flex:1">保 存</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">标签</div>
+      <label>文章标签</label>
+      <div class="tag-wrap">
+        <div class="tagbox" id="tagBox">
+          <input id="tagInput" placeholder="输入后回车添加" autocomplete="off">
+        </div>
+        <div class="tag-sug" id="tagSug"></div>
+      </div>
+      <div class="hint">回车、逗号、顿号都能分词；点 × 删除。同名（不分大小写）自动合并。</div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">SEO 设置</div>
+      <label>SEO 标题</label>
+      <input id="seo_title" value="{$article.seo_title|default=''}" placeholder="留空则使用文章标题">
+      <label>SEO 关键词</label>
+      <input id="seo_keywords" value="{$article.seo_keywords|default=''}" placeholder="多个关键词用英文逗号分隔">
+      <label>SEO 描述</label>
+      <textarea id="seo_description" rows="3" placeholder="建议 80-120 字，留空自动截取摘要">{$article.seo_description|default=''}</textarea>
+      <label>英文 SEO 标题（seo_title_en）</label>
+      <input id="seo_title_en" value="{$article.seo_title_en|default=''}" placeholder="留空则英文界面使用英文标题">
+      <label>英文 SEO 描述（seo_description_en）</label>
+      <textarea id="seo_description_en" rows="3" placeholder="英文 meta description；留空则回退中文">{$article.seo_description_en|default=''}</textarea>
+    </div>
+  </aside>
+</div>
+
+<script src="/static/js/wangEditor-4.7.15.min.js"></script>
+<script>
+const editor = new window.wangEditor('#editor');
+editor.config.uploadImgServer = '/admin/media/upload';
+editor.config.uploadFileName = 'file';
+editor.config.uploadImgMaxSize = 5 * 1024 * 1024;
+editor.config.uploadImgAccept = ['jpg','jpeg','png','gif','webp'];
+editor.config.height = 420;
+editor.config.pasteFilterStyle = true;
+/* 层级必须压在吸顶栏（.topbar 的 z-index:50）之下。
+   wangEditor 默认 zIndex=10000，工具栏因此拿到 10001，比顶栏高出一大截：
+   页面滚到编辑器位置时，工具栏和编辑区会整块盖住顶栏的面包屑文字和
+   右侧按钮（浏览器实测：滚动过程中顶栏处最上层元素变成 .w-e-toolbar）。
+   设成 40 之后，编辑器自家层级变成 工具栏41 / 编辑区40 / 下拉面板42，
+   全部低于顶栏的 50，又仍高于普通内容（sticky 发布卡 5、标签联想下拉 20）。
+   全屏编辑不受影响：zIndexFullScreen 是独立配置，默认仍为 10002。 */
+editor.config.zIndex = 40;
+editor.create();
+
+/* 英文正文编辑器：与中文编辑器同配置，独立实例 */
+const editorEn = new window.wangEditor('#editor_en');
+editorEn.config.uploadImgServer = '/admin/media/upload';
+editorEn.config.uploadFileName = 'file';
+editorEn.config.uploadImgMaxSize = 5 * 1024 * 1024;
+editorEn.config.uploadImgAccept = ['jpg','jpeg','png','gif','webp'];
+editorEn.config.height = 420;
+editorEn.config.pasteFilterStyle = true;
+editorEn.config.zIndex = 40;
+editorEn.create();
+
+document.getElementById('save').onclick = function(){
+  const body = new URLSearchParams({
+    id: '{$article.id|default=0}',
+    title: v('title'), title_en: v('title_en'), slug: v('slug'), category_id: v('category_id'),
+    summary: v('summary'), summary_en: v('summary_en'), seo_title: v('seo_title'),
+    seo_keywords: v('seo_keywords'), seo_description: v('seo_description'),
+    seo_title_en: v('seo_title_en'), seo_description_en: v('seo_description_en'),
+    status: v('status'), is_top: v('is_top'), published_at: v('published_at'),
+    content: editor.txt.html(), content_en: editorEn.txt.html(), tags: tagsValue()
+  });
+  fetch('/admin/article/save', {method:'POST', body}).then(r=>r.json()).then(d=>{
+    if(d.code===0){
+      // 定时发布：保存反馈里说清楚什么时候上线，避免用户以为没生效
+      const pub = v('published_at');
+      if(v('status')==='1' && pub && pub > fmtNow()){
+        toast('已保存，将于 '+pub.replace('T',' ')+' 自动发布','ok');
+      } else {
+        toast('保存成功','ok');
+      }
+      setTimeout(function(){ location.href='/admin/article'; }, 800);
+    }
+    else toast(d.msg,'err');
+  }).catch(()=>toast('请求失败，请刷新页面重试','err'));
+};
+
+// 发布时间提示：草稿/立即发布/定时发布三态
+function fmtNow(){
+  const d = new Date(), p = n => (n<10?'0':'')+n;
+  return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+'T'+p(d.getHours())+':'+p(d.getMinutes());
+}
+function updatePubHint(){
+  const status = v('status'), pub = v('published_at'), hint = document.getElementById('pubHint');
+  if(status === '0'){
+    hint.className = 'hint';
+    hint.textContent = '草稿状态前台不可见；此处设置的时间将作为计划发布时间，改为「已发布」后到点自动上线。';
+  } else if(pub && pub > fmtNow()){
+    hint.className = 'hint warn';
+    hint.textContent = '⏱ 定时发布：将于 ' + pub.replace('T',' ') + ' 自动对前台可见（列表、详情、搜索同步生效，无需手动操作）。';
+  } else if(pub){
+    hint.className = 'hint';
+    hint.textContent = '保存后立即对前台可见。';
+  } else {
+    hint.className = 'hint';
+    hint.textContent = '留空则保存时自动取当前时间（立即发布）。';
+  }
+}
+document.getElementById('status').addEventListener('change', updatePubHint);
+document.getElementById('published_at').addEventListener('change', updatePubHint);
+updatePubHint();
+function v(id){return document.getElementById(id).value;}
+
+/* ================= 标签令牌输入 =================
+   选中项存在数组里、每次全量重画 DOM：一篇文的标签只有个位数，
+   增量改 DOM 省不下开销，倒要额外维护「第 i 个 chip 对应数组第几项」。 */
+var tagSel   = {$tagsJson|raw};          // 本文已选
+var tagAll   = {$allTags|raw};           // 库里全部标签，用于联想
+var tagBox   = document.getElementById('tagBox');
+var tagInput = document.getElementById('tagInput');
+var tagSug   = document.getElementById('tagSug');
+var sugList  = [], sugIdx = -1, tagComposing = false;
+
+function tagsRender(){
+  // 只清非 input 的子节点：input 必须留在容器里且排在最后，
+  // 删掉重建会让正在输入的人丢焦点、丢光标位置
+  Array.prototype.slice.call(tagBox.children).forEach(function(el){
+    if (el !== tagInput) el.remove();
+  });
+  tagSel.forEach(function(name, i){
+    var chip = document.createElement('span');
+    chip.className = 'tag-chip';
+    var b = document.createElement('b');
+    // textContent 不是 innerHTML：标签名来自用户输入，
+    // 拼 HTML 等于给了「<img onerror=...>」一个执行的机会
+    b.textContent = name;
+    var x = document.createElement('span');
+    x.className = 'x';
+    x.textContent = '×';
+    x.title = '移除标签';
+    x.onclick = function(ev){ ev.stopPropagation(); tagsRemove(i); };
+    chip.appendChild(b); chip.appendChild(x);
+    tagBox.insertBefore(chip, tagInput);
+  });
+}
+function tagsAdd(raw){
+  raw = String(raw).trim();
+  if (!raw) return;
+  // 大小写不敏感去重：表的 collation 是 *_ci，'PHP' 和 'php' 入库是同一个标签，
+  // 这里不拦的话 chip 会显示两个、保存后合并成一个，用户以为自己输错被吃了
+  var k = raw.toLowerCase();
+  var dup = tagSel.some(function(t){ return t.toLowerCase() === k; });
+  if (dup) return;
+  tagSel.push(raw);
+  tagsRender();
+}
+function tagsRemove(i){ tagSel.splice(i, 1); tagsRender(); tagsHideSug(); }
+function tagsValue(){ return tagSel.join(','); }
+
+function tagsHideSug(){ tagSug.className = 'tag-sug'; sugIdx = -1; }
+function tagsPaintSug(){
+  Array.prototype.forEach.call(tagSug.children, function(d, i){
+    d.className = (i === sugIdx) ? 'on' : '';
+  });
+}
+function tagsSuggest(){
+  var q = tagInput.value.trim().toLowerCase();
+  sugList = tagAll.filter(function(t){
+    return !q || t.toLowerCase().indexOf(q) >= 0;
+  }).filter(function(t){
+    var k = t.toLowerCase();
+    return !tagSel.some(function(s){ return s.toLowerCase() === k; });
+  }).slice(0, 12);
+  tagSug.textContent = '';
+  if (!sugList.length) { tagsHideSug(); return; }
+  sugList.forEach(function(t, i){
+    var d = document.createElement('div');
+    d.textContent = t;
+    d.onmouseenter = function(){ sugIdx = i; tagsPaintSug(); };
+    // 用 mousedown 而不是 click：input 的 blur 会先把下拉收掉，
+    // 等 click 派发过来时这条已经被 display:none 了，点了没反应
+    d.onmousedown = function(ev){ ev.preventDefault(); tagsAdd(t); tagInput.value = ''; tagsHideSug(); tagInput.focus(); };
+    tagSug.appendChild(d);
+  });
+  tagSug.className = 'tag-sug show';
+  sugIdx = -1;
+}
+
+tagInput.addEventListener('compositionstart', function(){ tagComposing = true; });
+tagInput.addEventListener('compositionend',   function(){ tagComposing = false; });
+tagInput.addEventListener('input', function(){
+  // 粘贴一整串现成标签（"PHP,Java,Go"）只触发 input、不触发 keydown，
+  // 分词只写在 keydown 里的话，粘进来的整串会变成一个标签名。
+  // 输入法候选期间不做这件事：合成中的中间串不是用户输入结果
+  if (!tagComposing && /[,，、\r\n]/.test(tagInput.value)) {
+    tagInput.value.split(/[,，、\r\n]+/).forEach(function(s){ tagsAdd(s); });
+    tagInput.value = '';
+  }
+  tagsSuggest();
+});
+tagInput.addEventListener('focus', function(){ tagBox.classList.add('focus'); tagsSuggest(); });
+tagInput.addEventListener('blur',  function(){ tagBox.classList.remove('focus'); tagsHideSug(); });
+tagInput.addEventListener('keydown', function(e){
+  // 输入法候选框开着时 Enter 是「确认候选词」，不是「添加标签」。
+  // 不拦的话打一句话每段中文都会被拆成一个标签
+  if (tagComposing) return;
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    tagsAdd(sugIdx >= 0 && sugList[sugIdx] !== undefined ? sugList[sugIdx] : tagInput.value);
+    tagInput.value = ''; tagsHideSug();
+    return;
+  }
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    if (!sugList.length) return;
+    e.preventDefault();
+    sugIdx = e.key === 'ArrowDown'
+      ? (sugIdx + 1) % sugList.length
+      : (sugIdx <= 0 ? sugList.length - 1 : sugIdx - 1);
+    tagsPaintSug();
+    return;
+  }
+  if (e.key === 'Escape') { tagsHideSug(); return; }
+  // 中英文逗号、顿号：从别处粘一串现成标签时最自然的分隔方式
+  if (e.key === ',' || e.key === '，' || e.key === '、') {
+    e.preventDefault();
+    tagsAdd(tagInput.value); tagInput.value = ''; tagsHideSug();
+    return;
+  }
+  // 输入框空着再按退格：把上一个 chip 删掉，不用鼠标去够那个小小的 ×
+  if (e.key === 'Backspace' && tagInput.value === '' && tagSel.length) {
+    e.preventDefault();
+    tagsRemove(tagSel.length - 1);
+  }
+});
+// 点 chip 之间的空白聚焦回输入框：整个 .tagbox 长得像一个输入框，
+// 点中间空白却没反应会让人以为组件卡了
+tagBox.addEventListener('click', function(e){ if (e.target === tagBox) tagInput.focus(); });
+tagsRender();
+</script>
+<script src="/static/js/pinyin-pro.min.js"></script>
+<script src="/static/js/auto-slug.js"></script>
+<script>
+// 标题即时生成英文 slug（中文转拼音，多音字词库）；用户手动修改 slug 后不再覆盖
+autoSlug('title', 'slug');
+// slug 实时 URL 预览 + 顶部「查看页面」链接同步
+slugPreview('slug', 'slugPreview', {prefix: '/article', linkEl: document.getElementById('viewLink')});
+</script>
+{/block}

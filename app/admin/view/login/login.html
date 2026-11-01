@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" href="/static/brand/favicon.svg" type="image/svg+xml">
+<link rel="alternate icon" href="/favicon.ico">
+<title>登录 - InsiteCMS 后台</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font:15px/1.7 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:radial-gradient(1200px 600px at 70% -10%,#1c4d45 0%,#0f2b26 55%);color:#0c0e11;display:flex;align-items:center;justify-content:center;min-height:100vh;padding:20px}
+a{color:inherit}
+/* 左侧品牌区 */
+.stage{display:flex;align-items:center;gap:64px;flex-wrap:wrap;justify-content:center}
+.intro{max-width:340px;color:#cfe0db;display:none}
+@media(min-width:960px){.intro{display:block}}
+/* 直接引用资产库那枚标志，不再用 CSS 手画的六边形——那是「另一个标志」，
+   改版时要改两处还容易漏。
+   这里是深墨绿底，必须用深底版：浅底版那块 #0b1220 与背景对比度只有 1.2:1，会整块消失。 */
+.intro .logo{display:inline-flex;align-items:center;margin-bottom:26px}
+.intro .logo img{height:80px;width:auto;display:block}
+.intro h1{font-size:30px;line-height:1.35;font-weight:650;color:#fff;letter-spacing:-.01em;margin-bottom:14px}
+.intro p{font-size:14.5px;color:rgba(207,224,219,.75)}
+.intro .dots{display:flex;gap:6px;margin-top:30px}
+.intro .dots i{width:22px;height:3px;border-radius:2px;background:rgba(255,255,255,.18)}
+.intro .dots i:first-child{background:#3f8a7d}
+/* 登录卡片 */
+.box{background:#fff;border-radius:12px;padding:38px 36px;width:min(92vw,386px);box-shadow:0 24px 64px rgba(0,0,0,.32)}
+.box h2{font-size:20px;font-weight:650;margin-bottom:4px}
+.box .tip{color:#79828e;font-size:13px;margin-bottom:26px}
+label{display:block;font-size:13px;color:#3d444e;margin:14px 0 6px;font-weight:500}
+input{width:100%;padding:11px 13px;border:1px solid #dfe2e6;border-radius:6px;font:inherit;font-size:14px;background:#fff;color:#0c0e11;transition:border-color .15s,box-shadow .15s}
+input:focus{outline:none;border-color:#173d36;box-shadow:0 0 0 3px rgba(23,61,54,.1)}
+input::placeholder{color:#a8aeb8}
+button{width:100%;padding:12px;background:#173d36;color:#fff;border:0;border-radius:6px;font:inherit;font-size:15px;font-weight:500;cursor:pointer;margin-top:24px;transition:background .15s}
+button:hover{background:#1f4f47}
+.msg{background:#fdecea;color:#b3382f;padding:10px 14px;border-radius:6px;font-size:13px;margin-bottom:16px;display:flex;align-items:center;gap:8px}
+.msg svg{width:15px;height:15px;stroke:currentColor;flex:none}
+.foot{text-align:center;color:#a8aeb8;font-size:12px;margin-top:22px}
+</style>
+</head>
+<body>
+<div class="stage">
+  <div class="intro">
+    <a class="logo" href="/"><img src="/static/brand/insitecms-montserrat-dark.svg" alt="InsiteCMS"></a>
+    <h1>轻量、克制、<br>为内容而生的建站系统</h1>
+    <p>ThinkPHP 8 · 三层架构 · SEO 友好 —— 由 InsiteYouth 打造</p>
+    <div class="dots"><i></i><i></i><i></i></div>
+  </div>
+  <form class="box" method="post" action="/admin/login">
+    <h2>登录后台</h2>
+    <p class="tip">请输入管理员账号</p>
+    {if condition="isset($error) and $error"}<div class="msg"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 8v4"/><path d="M12 16h.01"/></svg>{$error}</div>{/if}
+    <label>用户名</label>
+    <input name="username" placeholder="请输入用户名" required autofocus>
+    <label>密码</label>
+    <input name="password" type="password" placeholder="请输入密码" required>
+    <button type="submit">登 录</button>
+    <div class="foot">InsiteCMS · 仅限授权管理员访问</div>
+  </form>
+</div>
+</body>
+</html>

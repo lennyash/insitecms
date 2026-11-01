@@ -1,0 +1,100 @@
+{extend name="layout"}
+{block name="content"}
+<div class="pg-head">
+  <div>
+    <h2 class="pg">文章分类</h2>
+    <div class="sub">给文章分组用的，一个分类可以放任意多篇文章；slug 将作为 URL 路径</div>
+  </div>
+  <!-- 文章分类已从侧栏移出（收进文章列表页），所以这里补一个返回，
+       否则从别的页面直接敲 URL 进来就没有回去的路了。
+       侧栏里 /admin/category 会点亮「文章管理」，对应的是同一条脉络。 -->
+  <a class="btn ghost" href="/admin/article">‹ 返回文章管理</a>
+</div>
+
+<div class="card">
+  <div class="card-title">新建分类</div>
+  <div class="row">
+    <div><label>名称 <span class="req">*</span></label><input id="name" placeholder="如：AI 实践"></div>
+    <div><label>英文名称（name_en）</label><input id="name_en" placeholder="如：AI in Practice；留空则英文界面回退中文名称"></div>
+    <div><label>URL 别名（slug）<span class="req">*</span></label><input id="slug" placeholder="如：ai-practice" title="保存时自动转为小写：URL 别名不区分大小写，AI-practice 与 ai-practice 视为同一个">
+      <div class="hint">前台地址：<span id="slugPreview"></span></div>
+    </div>
+  </div>
+  <div class="btn-row" style="margin-top:18px"><button class="btn" onclick="save(0)">添加分类</button></div>
+</div>
+
+<div class="card">
+  <div class="card-title">全部分类</div>
+  {notempty name="list"}
+  <div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th style="width:60px">ID</th><th>名称</th><th style="width:170px">英文名称</th><th>Slug</th><th style="width:100px">排序</th><th style="width:240px">操作</th></tr>
+    </thead>
+    <tbody>
+      {volist name="list" id="c"}
+      <tr>
+        <td class="muted">{$c.id}</td>
+        <td><input id="name_{$c.id}" value="{$c.name}" data-slug="slug_{$c.id}"></td>
+        <td><input id="name_en_{$c.id}" value="{$c.name_en|default=''}" placeholder="留空回退中文"></td>
+        <td><input id="slug_{$c.id}" value="{$c.slug}" title="保存时自动转为小写：URL 别名不区分大小写">
+          <div class="hint" style="margin-top:4px"><span id="slugPrev_{$c.id}"></span></div>
+        </td>
+        <td><input id="sort_{$c.id}" value="{$c.sort}" style="max-width:70px"></td>
+        <td>
+          <div class="btn-row" style="flex-wrap:nowrap">
+            <button class="btn ghost sm" onclick="save({$c.id})">保存</button>
+            <a class="btn ghost sm" id="viewLink_{$c.id}" href="/category/{$c.slug}" target="_blank" rel="noopener" title="查看前台分类页">查看 ↗</a>
+            <button class="btn red sm" onclick="del({$c.id})">删除</button>
+          </div>
+        </td>
+      </tr>
+      {/volist}
+    </tbody>
+  </table>
+  </div>
+  {else /}
+  <div class="empty">
+    <svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+    <p>还没有分类，先在上面添加一个</p>
+  </div>
+  {/notempty}
+</div>
+
+<script src="/static/js/pinyin-pro.min.js"></script>
+<script src="/static/js/auto-slug.js"></script>
+<script>
+// 新建分类：名称即时生成英文 slug（中文转拼音）
+autoSlug('name', 'slug');
+// 已有分类行：slug 为空时才随改名补全，绝不改写线上 URL
+document.querySelectorAll('input[data-slug]').forEach(function(el){
+  autoSlug(el, el.getAttribute('data-slug'));
+});
+// slug 实时 URL 预览：新建表单 + 每行，并同步各行「查看 ↗」链接
+slugPreview('slug', 'slugPreview', {prefix: '/category'});
+document.querySelectorAll('input[id^="slug_"]').forEach(function(el){
+  var id = el.id.replace('slug_', '');
+  slugPreview(el, 'slugPrev_' + id, {prefix: '/category', linkEl: document.getElementById('viewLink_' + id)});
+});
+function save(id){
+  const body=new URLSearchParams({
+    id, name: document.getElementById(id?('name_'+id):'name').value,
+    name_en: document.getElementById(id?('name_en_'+id):'name_en').value,
+    slug: document.getElementById(id?('slug_'+id):'slug').value,
+    sort: id?(document.getElementById('sort_'+id).value||0):0,
+    parent_id: 0
+  });
+  fetch('/admin/category/save',{method:'POST',body}).then(r=>r.json()).then(d=>{
+    if(d.code===0){ toast('已保存','ok'); setTimeout(function(){location.reload();},600); }
+    else toast(d.msg,'err');
+  }).catch(()=>toast('请求失败，请刷新页面重试','err'));
+}
+function del(id){
+  if(!confirm('确定删除该分类？分类下的文章将变为未分类，不会被删除。'))return;
+  fetch('/admin/category/delete/'+id,{method:'POST'}).then(r=>r.json()).then(d=>{
+    if(d.code===0){ toast('已删除','ok'); setTimeout(function(){location.reload();},600); }
+    else toast(d.msg,'err');
+  }).catch(()=>toast('请求失败，请刷新页面重试','err'));
+}
+</script>
+{/block}

@@ -1,0 +1,229 @@
+{extend name="layout"}
+{block name="content"}
+<style>
+/* 产品分类速览条。样式与文章列表页的 .ac-bar 保持一致（ac- 前缀同理），
+   两个列表页的结构、类名、圆角、间距一一对应，改一处要记得改另一处。
+   用户明确要求「参考文章分类的显示，尽量让布局一致性强一点」——
+   后台两个内容列表页长得不一样，比任一页单独不好看更糟。 */
+.pc-bar{padding:16px 20px;margin-bottom:22px}
+.pc-bar .pc-title{font-size:13.5px;font-weight:600;color:var(--ink2);margin-bottom:12px;display:flex;align-items:baseline;gap:10px}
+.pc-chips{display:flex;flex-wrap:wrap;gap:8px}
+.pc-chip{display:inline-flex;align-items:center;gap:7px;padding:5px 11px;border:1px solid var(--line);border-radius:20px;font-size:13px;color:var(--ink2);background:#fff;transition:border-color .15s,background .15s,color .15s}
+.pc-chip:hover{border-color:var(--acc);background:var(--acc-soft);color:var(--acc)}
+/* 产品数为 0 时压暗：提示这个分类可能是空的，值得多看一眼 */
+.pc-chip .pc-num{font-size:12px;color:var(--ink3);font-variant-numeric:tabular-nums;min-width:14px;text-align:right}
+.pc-chip.zero{border-style:dashed;color:var(--ink3)}
+.pc-chip.zero .pc-num{color:var(--line)}
+.pc-chip:hover.zero{color:var(--acc)}
+.pc-chip:hover.zero .pc-num{color:var(--acc)}
+/* 前台隐藏的分类：产品分类多一个 is_show 字段，文章分类没有这一维，
+   所以这里需要额外标识。不写清楚的话用户看到它在列表里，
+   会以为前台 tab 里也有它。 */
+.pc-chip.off{border-style:dotted;color:var(--ink3)}
+.pc-chip .pc-off{font-size:11.5px;color:var(--ink3);font-weight:400}
+.pc-chip:hover .pc-off{color:var(--acc)}
+</style>
+{php}$totalPages = max(1, (int)ceil((float)$total / (float)$limit)); if(!isset($now)) $now = date('Y-m-d H:i:s');{/php}
+<div class="pg-head">
+  <div>
+    <h2 class="pg">产品管理</h2>
+    <div class="sub">共 {$total} 款产品，用于企业主题的「产品中心」</div>
+  </div>
+  <div class="btn-row">
+    <button class="btn ghost" onclick="toggleCats()">产品分类</button>
+    <a class="btn" href="/admin/product/create">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+      新建产品
+    </a>
+  </div>
+</div>
+
+{if condition="$enabled == 0"}
+<div class="card" style="border-left:3px solid #9a6b1f">
+  <div class="hint warn" style="margin:0">
+    <b>产品模块当前已关闭</b>：前台产品页返回 404、导航入口隐藏、sitemap 不再收录，
+    但后台照常可以编辑数据——数据永远可救，入口可以随时藏。
+    <a href="/admin/module" style="color:var(--acc);text-decoration:underline">去模块开关 ›</a>
+  </div>
+</div>
+{/if}
+
+<div class="card" id="catPanel" style="display:none">
+  <div class="card-title">产品分类</div>
+  <div class="hint" style="margin:-8px 0 18px">
+    分类决定前台产品页顶部的 tab 顺序。改名会同步更新已归类产品的分类；
+    删除分类只清空产品的分类归属，<b>不会删除任何产品</b>。
+    未登记的历史分类也会列在这里，保存一次即可纳入排序。
+  </div>
+
+  <div class="row" style="margin-bottom:6px">
+    <div><label>分类名 <span class="req">*</span></label><input id="newName" placeholder="如：智能终端"></div>
+    <div><label>URL 别名（选填）</label><input id="newSlug" placeholder="留空不设置"></div>
+  </div>
+  <div class="row">
+    <div><label>排序</label><input id="newSort" type="number" value="0" style="max-width:120px"><div class="hint">数字小的排前面</div></div>
+    <div><label>前台展示</label><select id="newShow"><option value="1">展示</option><option value="0">隐藏</option></select><div class="hint">隐藏后前台不出现该tab，已有产品仍可通过 /product?cat=… 访问</div></div>
+  </div>
+  <div class="btn-row" style="margin-top:18px"><button class="btn" onclick="saveCat(0)">添加分类</button></div>
+
+  {notempty name="cats"}
+  <div class="table-wrap" style="margin-top:22px">
+  <table>
+    <thead><tr><th style="min-width:180px">分类名</th><th style="width:140px">别名</th><th style="width:90px">排序</th><th style="width:110px">前台</th><th style="width:80px">产品数</th><th style="width:190px">操作</th></tr></thead>
+    <tbody>
+      {volist name="cats" id="c"}
+      <tr>
+        <td>
+          <input id="cn_{$c.id}" value="{$c.name}">
+          {if condition="!empty($c['orphan'])"}<div class="hint warn">未登记分类：保存一次即可固定排序</div>{/if}
+        </td>
+        <td><input id="cs_{$c.id}" value="{$c.slug|default=''}" placeholder="选填"></td>
+        <td><input id="co_{$c.id}" value="{$c.sort}" type="number" style="max-width:70px"></td>
+        <td>
+          <select id="cw_{$c.id}">
+            <option value="1" {if condition="$c.is_show eq 1"}selected{/if}>展示</option>
+            <option value="0" {if condition="$c.is_show eq 0"}selected{/if}>隐藏</option>
+          </select>
+        </td>
+        <td class="muted">{$c.count}</td>
+        <td>
+          <div class="btn-row" style="flex-wrap:nowrap">
+            <button class="btn ghost sm" onclick="saveCat({$c.id})">保存</button>
+            <button class="btn red sm" onclick="delCat({$c.id},'{$c.name}')">删除</button>
+          </div>
+        </td>
+      </tr>
+      {/volist}
+    </tbody>
+  </table>
+  </div>
+  {/notempty}
+</div>
+
+<!-- 产品分类速览：与文章列表页的 .ac-bar 结构一一对应，常驻显示。
+     不放进空态：分类是产品的骨架，产品一条没有时它照样存在，
+     塞进空态等于「有产品就看不见分类」，那才是真的想维护分类的时候。
+     点分类展开管理面板（同一页内），不跳走。 -->
+{notempty name="cats"}
+<div class="card pc-bar">
+  <div class="pc-title">产品分类<span class="hint" style="margin:0;font-weight:400">共 {$cats|count} 个，分类决定前台产品页的 tab 顺序</span></div>
+  <div class="pc-chips">
+    {volist name="cats" id="c"}
+    <span class="pc-chip{if condition="$c.count == 0"} zero{/if}{if condition="$c.is_show eq 0"} off{/if}"
+          onclick="toggleCats()" title="点击展开分类管理" style="cursor:pointer">
+      <span>{$c.name}</span>
+      {if condition="$c.is_show eq 0"}<span class="pc-off">前台隐藏</span>{/if}
+      <span class="pc-num">{$c.count|default=0}</span>
+    </span>
+    {/volist}
+  </div>
+</div>
+{/notempty}
+
+<div class="card">
+  <form method="get" action="/admin/product" class="search-bar">
+    <input name="keyword" value="{$keyword}" placeholder="搜索产品名称…">
+    <button class="btn gray" type="submit">搜索</button>
+    {notempty name="keyword"}<a class="btn ghost" href="/admin/product">重置</a>{/notempty}
+  </form>
+
+  {notempty name="list"}
+  <div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th style="min-width:200px">产品名称</th><th>分类</th><th>型号 / 价格</th><th>状态</th><th>发布时间</th><th style="width:170px">操作</th></tr>
+    </thead>
+    <tbody>
+      {volist name="list" id="p"}
+      <tr>
+        <td><a class="cell-title" href="/admin/product/edit/{$p.id}">{$p.name}</a></td>
+        <td class="muted">{$p.cat|default='未分类'}</td>
+        <td class="muted">{if condition="$p.model_no"}{$p.model_no}{else /}-{/if}{if condition="$p.price"} · {$p.price}{/if}</td>
+        <td>
+          {if condition="$p.status eq 1"}
+            {if condition="$p.published_at gt $now"}<span class="tag sched">定时中</span>{else /}<span class="tag pub">已发布</span>{/if}
+          {else /}
+          <span class="tag draft">草稿</span>
+          {/if}
+          {if condition="$p.is_top eq 1"}<span class="tag top">置顶</span>{/if}
+        </td>
+        <td class="muted">{$p.published_at|default='-'}</td>
+        <td>
+          <div class="btn-row" style="flex-wrap:nowrap">
+            {if condition="$p.status eq 1 and $p.published_at gt $now"}
+            <span class="btn ghost sm" style="opacity:.45;cursor:not-allowed" title="定时发布中，到点后前台自动可见">查看 ↗</span>
+            {elseif condition="$p.status eq 1"}
+            <a class="btn ghost sm" href="/product/{$p.slug}" target="_blank" rel="noopener" title="查看前台产品页">查看 ↗</a>
+            {else /}
+            <span class="btn ghost sm" style="opacity:.45;cursor:not-allowed" title="草稿状态前台不可见，发布后可查看">查看 ↗</span>
+            {/if}
+            <button class="btn ghost sm" onclick="del({$p.id})">删除</button>
+          </div>
+        </td>
+      </tr>
+      {/volist}
+    </tbody>
+  </table>
+  </div>
+
+  {if condition="$totalPages > 1"}
+  <div class="pager">
+    {php}$kw = urlencode((string)$keyword);{/php}
+    {if condition="$page > 1"}<a href="/admin/product?page={$page-1}{$kw?'&keyword='.$kw:''}">‹</a>{/if}
+    {php}
+      $start = max(1, $page - 3); $end = min($totalPages, $page + 3);
+      if ($end - $start < 6) { $start = max(1, $end - 6); }
+      for ($p = $start; $p <= $end; $p++):
+    {/php}
+      {if condition="$p == $page"}<span class="on">{$p}</span>{else}<a href="/admin/product?page={$p}{$kw?'&keyword='.$kw:''}">{$p}</a>{/if}
+    {php}endfor;{/php}
+    {if condition="$page < $totalPages"}<a href="/admin/product?page={$page+1}{$kw?'&keyword='.$kw:''}">›</a>{/if}
+    <span class="info">第 {$page} / {$totalPages} 页</span>
+  </div>
+  {/if}
+
+  {else /}
+  <div class="empty">
+    <svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20.59 13.41 13.42 20.6a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><path d="M7 7h.01"/></svg>
+    <p>{notempty name="keyword"}没有找到匹配「{$keyword}」的产品{else /}还没有产品，先添加第一款吧{/notempty}</p>
+    <a class="btn" href="/admin/product/create">新建产品</a>
+  </div>
+  {/notempty}
+</div>
+
+<script>
+function toggleCats(){
+  var el = document.getElementById('catPanel');
+  var opening = (el.style.display === 'none');
+  el.style.display = opening ? '' : 'none';
+  if (opening) el.scrollIntoView({behavior:'smooth', block:'start'});
+}
+function del(id){
+  if(!confirm('确定删除该产品？删除后不可恢复。'))return;
+  fetch('/admin/product/delete/'+id,{method:'POST'}).then(r=>r.json()).then(d=>{
+    if(d.code===0){ toast('已删除','ok'); setTimeout(function(){location.reload();},600); }
+    else toast(d.msg,'err');
+  }).catch(()=>toast('请求失败，请刷新页面重试','err'));
+}
+function saveCat(id){
+  var body = new URLSearchParams({
+    id: id,
+    name: id ? document.getElementById('cn_'+id).value : document.getElementById('newName').value,
+    slug: id ? document.getElementById('cs_'+id).value : document.getElementById('newSlug').value,
+    sort: id ? document.getElementById('co_'+id).value : document.getElementById('newSort').value,
+    is_show: id ? document.getElementById('cw_'+id).value : document.getElementById('newShow').value
+  });
+  fetch('/admin/product/cat/save',{method:'POST',body}).then(r=>r.json()).then(d=>{
+    if(d.code===0){ toast('已保存','ok'); setTimeout(function(){location.reload();},600); }
+    else toast(d.msg,'err');
+  }).catch(()=>toast('请求失败，请刷新页面重试','err'));
+}
+function delCat(id, name){
+  if(!confirm('确定删除分类「'+name+'」？\n\n该分类下的产品不会被删除，只会变为「未分类」。'))return;
+  fetch('/admin/product/cat/delete/'+id,{method:'POST'}).then(r=>r.json()).then(d=>{
+    if(d.code===0){ toast('已删除','ok'); setTimeout(function(){location.reload();},600); }
+    else toast(d.msg,'err');
+  }).catch(()=>toast('请求失败，请刷新页面重试','err'));
+}
+</script>
+{/block}

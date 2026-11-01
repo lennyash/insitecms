@@ -1,0 +1,73 @@
+{extend name="layout"}
+{block name="content"}
+
+<div class="pg-banner">
+  <div class="wrap">
+    <h1>{if condition="$currentCat"}{$currentCat.name}{else /}新闻动态{/if}</h1>
+    <div class="pb-en">NEWS CENTER</div>
+  </div>
+</div>
+
+<div class="wrap">
+  <div class="crumb">
+    <a href="/">首页</a><i>/</i>
+    {if condition="$currentCat"}<a href="/article">新闻动态</a><i>/</i><span>{$currentCat.name}</span>{else /}<span>新闻动态</span>{/if}
+  </div>
+
+  {notempty name="nav"}
+  <div class="tabs">
+    <a href="/article"{empty name="currentCat"} class="on"{/empty}>全部</a>
+    {volist name="nav" id="c"}
+    <a href="/category/{$c.slug}"{eq name="currentCat.id|default=0" value="$c.id"} class="on"{/eq}>{$c.name}（{$c.articles_count}）</a>
+    {/volist}
+  </div>
+  {/notempty}
+
+  {notempty name="list"}
+  <div style="padding:4px 0 20px">
+    {volist name="list" id="a"}
+    <div class="news-row">
+      <a href="/article/{$a.slug}" class="nr-img pi-{:$i % 6 + 1}">
+        {notempty name="a.cover"}<img src="{$a.cover}" alt="{$a.title}" loading="lazy">{/notempty}
+        {empty name="a.cover"}<svg width="46" height="46" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.4"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>{/empty}
+      </a>
+      <div class="nr-body">
+        <div class="nr-meta">
+          <span>{$a.category.name|default='未分类'}</span>
+          <span>{$a.published_at|date="Y-m-d"}</span>
+          <span>{$a.views} 次阅读</span>
+          {eq name="a.is_top" value="1"}<span style="color:var(--brand);font-weight:600">置顶</span>{/eq}
+        </div>
+        <h3><a href="/article/{$a.slug}">{$a.title}</a></h3>
+        <p>{$a.summary}</p>
+        {php}$tg = $tagsMap[$a->id] ?? [];{/php}
+        {notempty name="tg"}
+        <div class="l-tags">{volist name="tg" id="t"}<span class="l-tag">{$t}</span>{/volist}</div>
+        {/notempty}
+      </div>
+    </div>
+    {/volist}
+  </div>
+
+  {php}$totalPages = max(1, (int)ceil((float)$total / (float)$limit)); $base = $currentCat ? '/category/' . $currentCat['slug'] : '/article';{/php}
+  {if condition="$totalPages > 1"}
+  <nav class="pager" aria-label="分页">
+    {if condition="$page > 1"}<a href="{$base}/page/{$page-1}" rel="prev">‹</a>{else /}<span class="dis">‹</span>{/if}
+    {php}$start = max(1, $page - 2); $end = min($totalPages, $page + 2);{/php}
+    {php}for ($p = $start; $p <= $end; $p++):{/php}
+      {if condition="$p == $page"}<span class="on">{$p}</span>{else}<a href="{$p == 1 ? $base : $base . '/page/' . $p}">{$p}</a>{/if}
+    {php}endfor;{/php}
+    {if condition="$page < $totalPages"}<a href="{$base}/page/{$page+1}" rel="next">›</a>{else /}<span class="dis">›</span>{/if}
+  </nav>
+  {/if}
+  {else /}
+  <div class="empty">
+    <svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M16 13H8"/><path d="M16 17H8"/></svg>
+    <p>{if condition="$currentCat"}该分类下还没有文章{else /}还没有发布任何资讯{/if}</p>
+    {if condition="$currentCat"}<a class="btn btn-gho" href="/article">查看全部资讯</a>{/if}
+  </div>
+  {/notempty}
+</div>
+<div class="pg-foot"></div>
+
+{/block}

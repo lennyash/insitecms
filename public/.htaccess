@@ -1,0 +1,12 @@
+<IfModule mod_rewrite.c>
+  Options +FollowSymlinks -Multiviews
+  RewriteEngine On
+
+  RewriteCond %{REQUEST_FILENAME} !-d
+  RewriteCond %{REQUEST_FILENAME} !-f
+  # 用 ?s= 兼容模式转发：不依赖 PATH_INFO（cgi.fix_pathinfo），
+  # 部分虚拟主机（如老版西部数码）默认关闭 PATH_INFO，
+  # index.php/$1 写法会导致 /admin/... 等子路径 404 或误路由到首页，
+  # 后台「未登录→跳登录页」的定向也就失效。?s= 由 ThinkPHP 原生支持。
+  RewriteRule ^(.*)$ index.php?s=/$1 [QSA,L]
+</IfModule>

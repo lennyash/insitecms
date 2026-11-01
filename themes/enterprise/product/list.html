@@ -1,0 +1,86 @@
+{extend name="layout"}
+{block name="content"}
+
+<div class="pg-banner">
+  <div class="wrap">
+    <h1>{if condition="$currentCat"}{$currentCat}{else /}产品中心{/if}</h1>
+    <div class="pb-en">PRODUCT CENTER</div>
+  </div>
+</div>
+
+<div class="wrap">
+  <div class="crumb">
+    <a href="/">首页</a><i>/</i>
+    {if condition="$currentCat"}<a href="/product">产品中心</a><i>/</i><span>{$currentCat}</span>{else /}<span>产品中心</span>{/if}
+  </div>
+
+  {notempty name="cats"}
+  {php}
+    // 分类 Tab：中文分类名必须转义后进 URL（rawurlencode；模板过滤器里没有 urlencode 可用）
+    $catTabs = [];
+    foreach ((array)$cats as $catName => $cnt) {
+      $catTabs[] = [
+        'name' => (string)$catName,
+        'url'  => rawurlencode((string)$catName),
+        'cnt'  => (int)$cnt,
+        'on'   => ((string)$catName === (string)$currentCat) ? ' class="on"' : '',
+      ];
+    }
+  {/php}
+  <div class="tabs">
+    <a href="/product"{empty name="currentCat"} class="on"{/empty}>全部产品</a>
+    {foreach name="catTabs" id="ct" index="cti"}
+    <a href="/product?cat={$ct.url}"{$ct.on}>{$ct.name}（{$ct.cnt}）</a>
+    {/foreach}
+  </div>
+  {/notempty}
+
+  {notempty name="list"}
+  <div class="prod-grid">
+    {volist name="list" id="p"}
+    <a class="prod-card" href="/product/{$p.slug}">
+      {notempty name="p.cover"}
+      <div class="prod-img"><img src="{$p.cover}" alt="{$p.name}" loading="lazy"></div>
+      {else /}
+      <div class="prod-img pi-{:$i % 6 + 1}">
+        <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 10h2M11 10h2M15 10h2M7 14h10"/></svg>
+      </div>
+      {/notempty}
+      <div class="prod-body">
+        {notempty name="p.cat"}<div class="prod-cat">{$p.cat}</div>{/notempty}
+        <h3>{$p.name}</h3>
+        <p>{$p.summary}</p>
+        {notempty name="p.model_no"}<span class="prod-no">型号 {$p.model_no}</span>{/notempty}
+        {notempty name="p.price"}<span class="prod-no">{$p.price}</span>{/notempty}
+        <span class="prod-more">了解详情<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+      </div>
+    </a>
+    {/volist}
+  </div>
+
+  {php}
+    $totalPages = max(1, (int)ceil((float)$total / (float)$limit));
+    $qs = $currentCat !== '' ? '&cat=' . rawurlencode($currentCat) : '';
+    $base = '/product';
+  {/php}
+  {if condition="$totalPages > 1"}
+  <nav class="pager" aria-label="分页">
+    {if condition="$page > 1"}<a href="{$base}/page/{$page-1}{$qs}" rel="prev">‹</a>{else /}<span class="dis">‹</span>{/if}
+    {php}$start = max(1, $page - 2); $end = min($totalPages, $page + 2);{/php}
+    {php}for ($p = $start; $p <= $end; $p++):{/php}
+      {if condition="$p == $page"}<span class="on">{$p}</span>{else}<a href="{$p == 1 ? $base . $qs : $base . '/page/' . $p . $qs}">{$p}</a>{/if}
+    {php}endfor;{/php}
+    {if condition="$page < $totalPages"}<a href="{$base}/page/{$page+1}{$qs}" rel="next">›</a>{else /}<span class="dis">›</span>{/if}
+  </nav>
+  {/if}
+  {else /}
+  <div class="empty">
+    <svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><path d="M7 7h.01"/></svg>
+    <p>{if condition="$currentCat"}该分类下还没有产品{else /}还没有发布产品{/if}</p>
+    {if condition="$currentCat"}<a class="btn btn-gho" href="/product">查看全部产品</a>{/if}
+  </div>
+  {/notempty}
+</div>
+<div class="pg-foot"></div>
+
+{/block}

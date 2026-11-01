@@ -1,0 +1,13 @@
+*
+!.gitignore
+# 代码类静态资源入库（拼音库 / 通用脚本）
+!js/
+!js/*
+# 演示占位图：随代码走的素材，不是用户上传内容，所以入库
+!demo/
+!demo/*
+# 品牌标志：自包含 SVG（字体以 woff2 内嵌）＋图标 / favicon，随代码走
+!brand/
+!brand/*
+!brand/fonts/
+!brand/fonts/*
