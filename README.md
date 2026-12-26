@@ -15,6 +15,18 @@ InsiteCMS 面向「要一个能长期维护的企业站，但不想为此维护�
 
 技术上它是一台 ThinkPHP 8 多应用骨架：前台、后台、接口三端分离，业务逻辑全部沉在 `service/` 这一层，换框架时这一整层是可以整体带走的资产。
 
+## 默认模板预览
+
+导入 `database/schema.sql` 后无需额外配置，前台即为内置的 `enterprise` 企业模板（演示数据「星澜智能」，上线前可在后台逐条替换）：
+
+**首屏**
+
+![InsiteCMS 默认 enterprise 模板首页首屏](docs/screenshots/enterprise-home.png)
+
+**完整首页**
+
+![InsiteCMS 默认 enterprise 模板完整首页](docs/screenshots/enterprise-home-full.jpg)
+
 ## 特性
 
 | | |
