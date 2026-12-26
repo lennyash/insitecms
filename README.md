@@ -3,7 +3,7 @@
 > 轻量级可扩展内容管理系统 · 虚拟主机友好：上传、解压、导入即拥有一套完整官网。
 > PHP 8.1+ · ThinkPHP 8 多应用（home / admin / api）· MySQL 5.7+ · 无 SSH、无 Composer 也可部署
 
-**Gitee**：<https://gitee.com/lennyash/insitecms>
+**Gitee**：<https://gitee.com/lennyash/insitecms> · **官网 / 在线演示**：[cms.insightyouth.cn](https://cms.insightyouth.cn)
 
 ## 它是什么
 
