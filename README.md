@@ -27,6 +27,12 @@ InsiteCMS 面向「要一个能长期维护的企业站，但不想为此维护�
 
 ![InsiteCMS 默认 enterprise 模板完整首页](docs/screenshots/enterprise-home-full.jpg)
 
+**后台概览 / 文章管理**（`/admin`，默认账号 `admin / admin123`，首次登录后请立即修改）
+
+![InsiteCMS 后台概览](docs/screenshots/enterprise-admin-dashboard.png)
+
+![InsiteCMS 文章管理](docs/screenshots/enterprise-admin-article.png)
+
 ## 特性
 
 | | |
