@@ -1,33 +1,13 @@
 MIT License
 
-Copyright (c) 2026 InsightYouth（有悟青年）
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+版权所有 (c) 2026 InsightYouth（有悟青年）
 
 ======================================================================
 中文说明与参考译文（Chinese Summary & Translation）
 ======================================================================
 
-版权所有 (c) 2026 InsightYouth（有悟青年）
-
-> 上方为 MIT 协议的英文法定原文，下方中文仅为便于理解的参考译文。
-> 中文不具独立法律效力；如与英文原文存在歧义，一律以英文原文为准。
+> 本文件为中英双语：本段为中文说明与参考译文，文末为 MIT 英文法定原文。
+> 中文仅供便于理解，不具独立法律效力；如与英文原文存在歧义，一律以英文原文为准。
 
 一、你可以做什么
 
@@ -66,3 +46,29 @@ InsiteCMS 采用 MIT 开源许可证，可免费用于个人项目、企业站�
    适销性、特定用途适用性和不侵权担保。在任何情况下，作者或版权持有人
    均不对因本软件或本软件的使用或其他处理而产生的或与之相关的任何索赔、
    损害或其他责任负责，无论是合同诉讼、侵权诉讼还是其他诉讼。
+
+======================================================================
+MIT License — Official English Text (Governing Version)
+======================================================================
+
+MIT License
+
+Copyright (c) 2026 InsightYouth（有悟青年）
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
