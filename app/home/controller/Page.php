@@ -5,6 +5,7 @@ namespace app\home\controller;
 
 use app\BaseController;
 use app\service\PageService;
+use app\service\SeoService;
 use app\service\SettingService;
 use app\service\ThemeService;
 
@@ -22,16 +23,18 @@ class Page extends BaseController
             abort(404, '页面不存在');
         }
 
-        return view('view', [
+        return view('view', array_merge([
             'settings'  => SettingService::all(),
             'navOn'     => 'page',
             'page_slug' => $page->slug,
             'page'      => $page,
-            'pageTitle' => $page->seo_title ?: $page->title,
-            'pageDesc'  => $page->seo_description ?: '',
-            // 双语：英文 title/描述缺省时由 layout 回退中文值
-            'pageTitleEn' => $page->seo_title_en ?: ($page->title_en ?: $page->title),
-            'pageDescEn'  => $page->seo_description_en ?: '',
-        ]);
+        ], SeoService::vars(
+            (string)($page->seo_title ?: $page->title),
+            (string)($page->seo_description ?: ''),
+            (string)($page->seo_keywords ?: ''),
+            (string)($page->seo_title_en ?: ($page->title_en ?: $page->title)),
+            (string)($page->seo_description_en ?: ''),
+            SeoService::DEFAULT_KEYWORDS_EN
+        )));
     }
 }

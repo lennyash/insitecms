@@ -2,7 +2,9 @@
 {block name="jsonld"}
 {php}
   // $ldSite 在 layout 头部统一定义（后台 site_url 优先，未设置时探测域名），此处直接复用
-  $ldJson = json_encode([
+  $orgName = (string)($settings['site_name'] ?? '企业官网');
+  $artUrl = $ldSite . '/article/' . (string)($article->slug ?? '');
+  $ldData = [
     '@context'         => 'https://schema.org',
     '@type'            => 'NewsArticle',
     'headline'         => (string)($article->title ?? ''),
@@ -10,8 +12,15 @@
     'datePublished'    => (string)($article->published_at ?? ''),
     'dateModified'     => (string)($article->updated_at ?? ''),
     'inLanguage'       => 'zh-CN',
-    'url'              => $ldSite . '/article/' . (string)($article->slug ?? ''),
-  ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    'url'              => $artUrl,
+    'mainEntityOfPage' => ['@type' => 'WebPage', '@id' => $artUrl],
+    'keywords'         => (string)($article->seo_keywords ?? ''),
+    'author'           => ['@type' => 'Organization', 'name' => $orgName, 'url' => $ldSite . '/'],
+    'publisher'        => ['@type' => 'Organization', 'name' => $orgName, 'url' => $ldSite . '/',
+                           'logo' => ['@type' => 'ImageObject', 'url' => $ldSite . '/static/brand/insitecms-icon.svg']],
+  ];
+  if (!empty($page_image)) { $ldData['image'] = (string)$page_image; }
+  $ldJson = json_encode($ldData, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 {/php}
 <script type="application/ld+json">{$ldJson|raw}</script>
 {/block}

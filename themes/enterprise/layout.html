@@ -3,11 +3,6 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>{$page_title|default=''}{notempty name="page_title"} - {/notempty}{$settings.site_name|default='企业官网'}</title>
-<meta name="description" content="{$page_desc|default=$settings.seo_description|default=''}">
-<meta name="keywords" content="{$page_keywords|default=$settings.seo_keywords|default=''}">
-<link rel="icon" href="/static/brand/favicon.svg" type="image/svg+xml">
-<link rel="alternate icon" href="/favicon.ico">
 {php}
   // canonical / og:url 优先使用后台设置的站点网址，未设置时回退自动探测当前域名
   $siteUrlSetting = rtrim((string)($settings['site_url'] ?? ''), '/');
@@ -16,6 +11,21 @@
   // 定义在这里而不是各子模板里各写一遍：子模板 block 与父模板编译在同一作用域，此处可见
   $ldSite = rtrim((string)($settings['site_url'] ?? ''), '/');
   if ($ldSite === '') { $ldSite = rtrim(request()->domain(), '/'); }
+  // 站点名与页面级 SEO：控制器通过 SeoService::vars() 同时下发驼峰与下划线两套键，
+  // 首页标题优先后台 seo_title，内页标题缺站点名时自动补全，避免只剩站点名。
+  $siteName = (string)($settings['site_name'] ?? '企业官网');
+  $titlePart = trim((string)($page_title ?? $pageTitle ?? ''));
+  if ($titlePart === '' && (string)($navOn ?? '') === 'index') {
+    $titlePart = (string)($settings['seo_title'] ?? '');
+  }
+  $seoTitleFull = \app\service\SeoService::fullTitle($titlePart, $siteName, \app\service\SeoService::DEFAULT_HOME_TITLE_ZH);
+  $seoDesc = trim((string)($page_desc ?? $pageDesc ?? ''));
+  if ($seoDesc === '') { $seoDesc = (string)($settings['seo_description'] ?? ''); }
+  $seoKeywords = trim((string)($page_keywords ?? $pageKeywords ?? ''));
+  if ($seoKeywords === '') { $seoKeywords = (string)($settings['seo_keywords'] ?? ''); }
+  // 注：ThinkPHP 模板输出时统一做 htmlentities 转义，这里保持原始文本即可
+  $ogImage = (string)($page_image ?? '');
+  if ($ogImage === '') { $ogImage = $ldSite . '/static/brand/og-cover.png'; }
   // 固定页面导航项的可见性：页面不存在时自动隐藏，避免导航点进去 404
   $hasAbout   = \app\service\PageService::exists('about');
   $hasContact = \app\service\PageService::exists('contact');
@@ -34,13 +44,22 @@
   $cssFile = \app\service\ThemeService::rootPath() . $themeName . '/assets/theme.css';
   $themeVer = is_file($cssFile) ? (string)filemtime($cssFile) : '1';
 {/php}
+<title>{$seoTitleFull}</title>
+<meta name="description" content="{$seoDesc}">
+<meta name="keywords" content="{$seoKeywords}">
+<meta name="robots" content="index,follow">
+<link rel="icon" href="/static/brand/favicon.svg" type="image/svg+xml">
+<link rel="alternate icon" href="/favicon.ico">
 <link rel="canonical" href="{$seoCanonical}">
-<meta property="og:title" content="{$page_title|default=$settings.site_name|default='企业官网'}">
-<meta property="og:description" content="{$page_desc|default=$settings.seo_description|default=''}">
+<meta property="og:site_name" content="{$siteName}">
+<meta property="og:title" content="{$seoTitleFull}">
+<meta property="og:description" content="{$seoDesc}">
 <meta property="og:type" content="{notempty name="article"}article{else /}website{/notempty}">
 <meta property="og:url" content="{$seoCanonical}">
-{notempty name="page_image"}<meta property="og:image" content="{$page_image}">{/notempty}
+<meta property="og:image" content="{$ogImage}">
 <meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="{$seoTitleFull}">
+<meta name="twitter:description" content="{$seoDesc}">
 {block name="css"}{/block}
 {block name="jsonld"}{/block}
 <!-- 全站样式外置到 assets/theme.css：可被浏览器缓存，改样式不必重编译模板 -->

@@ -88,7 +88,7 @@ DB_PASS = 你的密码
 
 ```
 app/home        前台
-app/admin       后台（URL 前缀 /admin，已在 robots.txt 中 Disallow）
+app/admin       后台（URL 前缀 /admin，响应带 X-Robots-Tag: noindex, nofollow，禁止收录且不暴露路径）
 app/api         接口（预留）
 app/model       数据模型——控制器保持轻薄，业务逻辑一律进 service
 service         业务层，三端共用，本项目真正的核心资产

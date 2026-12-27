@@ -4,6 +4,9 @@ use think\facade\Route;
 
 Route::get('/', 'Index/index');
 Route::get('/sitemap.xml', 'Sitemap/index');
+// robots.txt 动态生成：Sitemap 指令必须用完整绝对 URL，随站点地址自动适配。
+// public/robots.txt 静态文件必须删除，否则 Nginx/Apache 会优先返回静态文件。
+Route::get('/robots.txt', 'Robots/index');
 
 // ---------- 完整程序压缩包下载 ----------
 // 首页「立即部署」点下来拿到的就是这个 zip。
@@ -61,3 +64,38 @@ Route::get('product', 'Product/list')
 // ---------- 单页（企业主题：关于我们/联系方式等） ----------
 Route::get('/page/<slug>', 'Page/view')->pattern(['slug' => '[\w\-]+'])
     ->middleware(ModuleSwitch::class, 'page');
+
+// ---------- 独立英文站 /en/ ----------
+// 与中文版共用控制器与数据源，由 EnSiteViewVars 中间件按首段 en 判定语言；
+// 组内仍遵守「变量优先、同前缀具体优先、静态垫后」三条军规。
+Route::group('en', function () {
+    Route::get('/article/page/<page>', 'Article/list')->pattern(['page' => '\d+'])
+        ->middleware(ModuleSwitch::class, 'article');
+    Route::get('/article/<slug>', 'Article/detail')->pattern(['slug' => '[\w\-]+'])
+        ->middleware(ModuleSwitch::class, 'article');
+    Route::get('/category/<cat>/page/<page>', 'Article/list')->pattern(['cat' => '[\w\-]+', 'page' => '\d+']);
+    Route::get('/category/<cat>', 'Article/list')->pattern(['cat' => '[\w\-]+']);
+    Route::get('/article', 'Article/list')->append(['cat' => null])
+        ->middleware(ModuleSwitch::class, 'article');
+
+    Route::get('/product/page/<page>', 'Product/list')->pattern(['page' => '\d+'])
+        ->middleware(ModuleSwitch::class, 'product');
+    Route::get('/product/<slug>', 'Product/detail')->pattern(['slug' => '[\w\-]+'])
+        ->middleware(ModuleSwitch::class, 'product');
+    Route::get('/product', 'Product/list')
+        ->middleware(ModuleSwitch::class, 'product');
+
+    Route::get('/page/<slug>', 'Page/view')->pattern(['slug' => '[\w\-]+'])
+        ->middleware(ModuleSwitch::class, 'page');
+
+    Route::get('/sitemap.xml', 'Sitemap/index');
+    Route::get('/robots.txt', 'Robots/index');
+    Route::get('/download/package', 'Package/download');
+    Route::rule('/theme-static/<theme>/<file>', 'ThemeAsset/serve', 'GET|HEAD')
+        ->pattern(['theme' => '[A-Za-z0-9_-]+', 'file' => '[\w\-./]+']);
+    Route::get('/', 'Index/index');
+    Route::get('', 'Index/index');
+});
+// 带尾斜杠的英文首页（/en/）：放在组后遵循「静态垫后」，
+// 否则 route_complete_match=false 下会部分匹配吞掉 /en/page/... 等子路由
+Route::get('/en/', 'Index/index');

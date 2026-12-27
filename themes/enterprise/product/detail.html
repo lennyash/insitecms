@@ -2,7 +2,7 @@
 {block name="jsonld"}
 {php}
   // $ldSite 在 layout 头部统一定义（后台 site_url 优先，未设置时探测域名），此处直接复用
-  $ldJson = json_encode([
+  $ldData = [
     '@context'    => 'https://schema.org',
     '@type'       => 'Product',
     'name'        => (string)($product->name ?? ''),
@@ -10,7 +10,10 @@
     'category'    => (string)($product->cat ?? ''),
     'description' => (string)($product->summary ?? ''),
     'url'         => $ldSite . '/product/' . (string)($product->slug ?? ''),
-  ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    'brand'       => ['@type' => 'Brand', 'name' => (string)($settings['site_name'] ?? '企业官网')],
+  ];
+  if (!empty($page_image)) { $ldData['image'] = (string)$page_image; }
+  $ldJson = json_encode($ldData, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 {/php}
 <script type="application/ld+json">{$ldJson|raw}</script>
 {/block}

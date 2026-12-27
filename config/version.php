@@ -22,7 +22,8 @@ return [
     'license'      => 'MIT',
     'license_url'  => 'https://gitee.com/lennyash/insitecms/blob/master/LICENSE.txt',
 
-    // 主仓库（Gitee）
+    // 主仓库（Gitee）——开源纯洁版，不是这个官网私库。
+    // 页脚那个 Gitee 链接是给访客找源码用的，指向一个不公开的仓库等于把人堵在门外。
     'repo'     => 'https://gitee.com/lennyash/insitecms',
 
     // GitHub 镜像（Gitee 公库 Push 镜像已建立，页脚自动显示该链接）

@@ -6,6 +6,7 @@ namespace app\home\controller;
 use app\model\Category;
 use app\service\ArticleService;
 use app\service\CategoryService;
+use app\service\SeoService;
 use app\service\SettingService;
 use app\service\TagService;
 use app\BaseController;
@@ -24,15 +25,24 @@ class Article extends BaseController
             }
             $categoryId = (int)$currentCat->id;
         }
+        $settings = SettingService::all();
         $data  = ArticleService::publishedList($page, 10, $categoryId);
-        $title = $currentCat ? ($currentCat->seo_title ?: $currentCat->name) : '文章';
-        $desc  = $currentCat ? ($currentCat->seo_description ?: '') : '';
-        // 双语：英文 title/描述缺 '' 时由 layout 回退中文值
+        $title = $currentCat ? ($currentCat->seo_title ?: $currentCat->name) : '新闻动态';
+        $desc  = $currentCat
+            ? ($currentCat->seo_description ?: '')
+            : (string)($settings['seo_description'] ?? '');
+        $keywords = $currentCat
+            ? ($currentCat->seo_keywords ?: '')
+            : (string)($settings['seo_keywords'] ?? '');
+        // 双语：英文 title/描述缺省时由 layout 回退站点英文 SEO 值
         $titleEn = $currentCat
             ? ($currentCat->seo_title_en ?: ($currentCat->name_en ?: $currentCat->name))
             : 'News';
-        return view('list', [
-            'settings'   => SettingService::all(),
+        $descEn = $currentCat
+            ? ($currentCat->seo_description_en ?: '')
+            : (string)($settings['seo_description_en'] ?? '');
+        return view('list', array_merge([
+            'settings'   => $settings,
             'nav'        => CategoryService::nav(),
             'navOn'      => 'article',
             'list'       => $data['list'],
@@ -45,11 +55,9 @@ class Article extends BaseController
             'tagsMap'    => TagService::forArticles(array_map(fn($a) => (int)$a->id, $data['list'])),
             // 侧栏热门榜：与详情页同一套组件，取浏览量最高的 5 篇
             'hot'        => ArticleService::hot(5),
-            'pageTitle'  => $title,
-            'pageDesc'   => $desc,
-            'pageTitleEn' => $titleEn,
-            'pageDescEn'  => $currentCat ? ($currentCat->seo_description_en ?: '') : '',
-        ]);
+        ], SeoService::vars(
+            $title, $desc, $keywords, $titleEn, $descEn, SeoService::DEFAULT_KEYWORDS_EN
+        )));
     }
 
     /** 详情页：/article/{slug} */
@@ -69,7 +77,7 @@ class Article extends BaseController
         }
 
         $neighbors = ArticleService::neighbors($article);
-        return view('detail', [
+        return view('detail', array_merge([
             'settings'   => SettingService::all(),
             'nav'        => CategoryService::nav(),
             'navOn'      => 'article',
@@ -82,13 +90,15 @@ class Article extends BaseController
             'hot'        => ArticleService::hot(5, (int)$article->id),
             'tags'       => TagService::forArticle((int)$article->id),
             'readMin'    => (int)ceil(mb_strlen(strip_tags((string)$article->content)) / 400) ?: 1,
-            'pageTitle'  => $article->seo_title ?: $article->title,
-            'pageDesc'   => $article->seo_description ?: $article->summary,
-            // 双语：英文 title/描述缺省时由 layout 回退中文值
-            'pageTitleEn' => $article->seo_title_en ?: ($article->title_en ?: $article->title),
-            'pageDescEn'  => $article->seo_description_en ?: ($article->summary_en ?: ''),
-            'page_image' => $pageImage,
-        ]);
+        ], SeoService::vars(
+            (string)($article->seo_title ?: $article->title),
+            (string)($article->seo_description ?: $article->summary),
+            (string)($article->seo_keywords ?: ''),
+            (string)($article->seo_title_en ?: ($article->title_en ?: $article->title)),
+            (string)($article->seo_description_en ?: ($article->summary_en ?: '')),
+            SeoService::DEFAULT_KEYWORDS_EN,
+            $pageImage
+        )));
     }
 
     /**

@@ -5,6 +5,7 @@ namespace app\home\controller;
 
 use app\BaseController;
 use app\service\ProductService;
+use app\service\SeoService;
 use app\service\SettingService;
 use app\service\ThemeService;
 
@@ -17,10 +18,11 @@ class Product extends BaseController
 
         // cat 走查询参数（PHP 自动解码），规避中文路径段的 URL 编码陷阱
         $cat = trim((string)$this->request->get('cat', $cat));
+        $settings = SettingService::all();
         $data  = ProductService::publishedList($page, 12, $cat);
         $title = $cat !== '' ? $cat : '产品中心';
-        return view('list', [
-            'settings'   => SettingService::all(),
+        return view('list', array_merge([
+            'settings'   => $settings,
             'navOn'      => 'product',
             'list'       => $data['list'],
             'total'      => $data['total'],
@@ -28,9 +30,14 @@ class Product extends BaseController
             'limit'      => $data['limit'],
             'cats'       => ProductService::catNav(),
             'currentCat' => $cat,
-            'pageTitle'  => $title,
-            'pageDesc'   => '',
-        ]);
+        ], SeoService::vars(
+            $title,
+            (string)($settings['seo_description'] ?? ''),
+            (string)($settings['seo_keywords'] ?? ''),
+            $cat !== '' ? $cat : 'Products',
+            (string)($settings['seo_description_en'] ?? ''),
+            SeoService::DEFAULT_KEYWORDS_EN
+        )));
     }
 
     /** 详情页：/product/{slug} */
@@ -60,7 +67,7 @@ class Product extends BaseController
 
         $neighbors = ProductService::neighbors($product);
         $gallery   = $product->gallery_list;
-        return view('detail', [
+        return view('detail', array_merge([
             'settings'   => SettingService::all(),
             'navOn'      => 'product',
             'product'    => $product,
@@ -72,10 +79,15 @@ class Product extends BaseController
             'related'    => ProductService::related($product, 4),
             'prev'       => $neighbors['prev'],
             'next'       => $neighbors['next'],
-            'pageTitle'  => $product->seo_title ?: $product->name,
-            'pageDesc'   => $product->seo_description ?: $product->summary,
-            'page_image' => $pageImage,
-        ]);
+        ], SeoService::vars(
+            (string)($product->seo_title ?: $product->name),
+            (string)($product->seo_description ?: $product->summary),
+            (string)($product->seo_keywords ?: ''),
+            (string)($product->seo_title ?: $product->name),
+            (string)($product->seo_description ?: $product->summary),
+            SeoService::DEFAULT_KEYWORDS_EN,
+            $pageImage
+        )));
     }
 
     /**

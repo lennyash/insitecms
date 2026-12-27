@@ -73,11 +73,28 @@ class Sitemap extends BaseController
                 $items[] = ['loc' => $site . '/page/' . $slug, 'priority' => '0.6'];
             }
         }
-        $xml = '<?xml version="1.0" encoding="UTF-8"?>' . "\n" . '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">';
+        // 独立英文站 /en/：每个中文 URL 派生对应英文 URL，
+        // 双方用 xhtml:link 互指 hreflang，便于搜索引擎分别收录。
+        $toEn = function (string $loc) use ($site): string {
+            $path = substr($loc, strlen($site));
+            $qPos = strpos($path, '?');
+            $q = $qPos === false ? '' : substr($path, $qPos);
+            $p = $qPos === false ? $path : substr($path, 0, $qPos);
+            return $site . '/en' . ($p === '/' ? '/' : $p) . $q;
+        };
+        $xml = '<?xml version="1.0" encoding="UTF-8"?>' . "\n"
+            . '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">';
         foreach ($items as $item) {
-            $xml .= '<url><loc>' . htmlspecialchars($item['loc']) . '</loc>';
-            if (!empty($item['lastmod'])) $xml .= '<lastmod>' . $item['lastmod'] . '</lastmod>';
-            $xml .= '<priority>' . $item['priority'] . '</priority></url>';
+            $zhLoc = (string)$item['loc'];
+            $enLoc = $toEn($zhLoc);
+            foreach ([[$zhLoc, 'zh-CN', $enLoc], [$enLoc, 'en', $zhLoc]] as $pair) {
+                $xml .= '<url><loc>' . htmlspecialchars($pair[0]) . '</loc>';
+                if (!empty($item['lastmod'])) $xml .= '<lastmod>' . $item['lastmod'] . '</lastmod>';
+                $xml .= '<xhtml:link rel="alternate" hreflang="zh-CN" href="' . htmlspecialchars($zhLoc) . '"/>';
+                $xml .= '<xhtml:link rel="alternate" hreflang="en" href="' . htmlspecialchars($enLoc) . '"/>';
+                $xml .= '<xhtml:link rel="alternate" hreflang="x-default" href="' . htmlspecialchars($zhLoc) . '"/>';
+                $xml .= '<priority>' . $item['priority'] . '</priority></url>';
+            }
         }
         $xml .= '</urlset>';
         return response($xml, 200, ['Content-Type' => 'application/xml;charset=utf-8']);

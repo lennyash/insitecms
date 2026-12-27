@@ -1,4 +1,18 @@
 {extend name="layout"}
+{block name="jsonld"}
+{php}
+  // $ldSite / $seoCanonical 由 layout 头部统一定义
+  $ldJson = json_encode([
+    '@context' => 'https://schema.org',
+    '@type'    => 'BreadcrumbList',
+    'itemListElement' => [
+      ['@type' => 'ListItem', 'position' => 1, 'name' => '首页', 'item' => $ldSite . '/'],
+      ['@type' => 'ListItem', 'position' => 2, 'name' => (string)($page->title ?? ''), 'item' => $seoCanonical],
+    ],
+  ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+{/php}
+<script type="application/ld+json">{$ldJson|raw}</script>
+{/block}
 {block name="content"}
 
 <div class="pg-banner">

@@ -1,4 +1,23 @@
 {extend name="layout"}
+{block name="jsonld"}
+{php}
+  // $ldSite / $seoCanonical 由 layout 头部统一定义
+  $crumbItems = [
+    ['@type' => 'ListItem', 'position' => 1, 'name' => '首页', 'item' => $ldSite . '/'],
+    ['@type' => 'ListItem', 'position' => 2, 'name' => '新闻动态', 'item' => $ldSite . '/article'],
+  ];
+  if (!empty($currentCat)) {
+    $crumbItems[] = ['@type' => 'ListItem', 'position' => 3,
+      'name' => (string)$currentCat->name, 'item' => $seoCanonical];
+  }
+  $ldJson = json_encode([
+    '@context' => 'https://schema.org',
+    '@type'    => 'BreadcrumbList',
+    'itemListElement' => $crumbItems,
+  ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+{/php}
+<script type="application/ld+json">{$ldJson|raw}</script>
+{/block}
 {block name="content"}
 
 <div class="pg-banner">
